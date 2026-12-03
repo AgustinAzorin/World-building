@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { api, type ArtItem, type Choices } from './api'
+import { api, type ArtItem, type Bio, type Choices } from './api'
 
 export const RULES_KEY = ['rules'] as const
 export const ART_KEY = ['art'] as const
@@ -26,8 +26,19 @@ export function useSettings() {
 export const emptyChoices = (): Choices => ({
   name: '', raceId: '', classId: '', backgroundId: '', method: '', base: {},
   raceAsi: [], raceSkills: [], classSkills: [], expertise: [], feat: '',
-  choices: {}, equip: {}, weapons: {},
+  choices: {}, equip: {}, weapons: {}, story: emptyBio(),
 })
+
+export const emptyBio = (): Bio => ({
+  alignment: '', age: '', height: '', weight: '', eyes: '', hair: '', skin: '', build: '', features: '',
+  traits: '', ideal: '', bond: '', flaw: '', motive: '', backstory: '', allies: '',
+})
+
+/** Completa lo que falte (borradores y personajes guardados antes de que existiera la historia). */
+export const withDefaults = (c: Partial<Choices>): Choices => {
+  const e = emptyChoices()
+  return { ...e, ...c, story: { ...e.story, ...c.story } }
+}
 
 export const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`)
 

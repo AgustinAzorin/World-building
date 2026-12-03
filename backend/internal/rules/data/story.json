@@ -1,0 +1,93 @@
+{
+  "alignments": [
+    {"id":"lb","name":"Legal bueno","desc":"Hacés lo correcto y respetás las normas que protegen a los demás."},
+    {"id":"nb","name":"Neutral bueno","desc":"Ayudás a la gente sin preocuparte demasiado por reglas u órdenes."},
+    {"id":"cb","name":"Caótico bueno","desc":"Seguís tu conciencia y tu libertad; las reglas están para cuestionarlas si lastiman."},
+    {"id":"ln","name":"Legal neutral","desc":"Orden, tradición y palabra dada por encima de cualquier otra cosa."},
+    {"id":"n","name":"Neutral","desc":"Evitás los extremos y actuás según lo que pide cada situación."},
+    {"id":"cn","name":"Caótico neutral","desc":"Tu libertad es lo primero; hacés lo que se te antoja, sin reglas ni cadenas."},
+    {"id":"ml","name":"Legal malvado","desc":"Usás las reglas y la jerarquía para conseguir lo que querés, sin importar el costo ajeno."},
+    {"id":"nm","name":"Neutral malvado","desc":"Hacés lo que te conviene, sin remordimientos ni lealtades."},
+    {"id":"cm","name":"Caótico malvado","desc":"Violento, impulsivo y sin freno: tomás lo que querés por la fuerza."}
+  ],
+  "look": {
+    "eyes": ["Marrones","Negros","Verdes","Azules","Grises","Color miel","Violetas","Dorados"],
+    "hair": ["Negro","Castaño","Rubio","Pelirrojo","Canoso","Blanco","Rapado","Teñido de un color llamativo"],
+    "skin": ["Muy clara","Clara","Trigueña","Morena","Oscura","Pecosa","Curtida por el sol","Cubierta de tatuajes"],
+    "build": ["Delgada","Esbelta","Atlética","Robusta","Corpulenta","Menuda","Alta y desgarbada","Imponente"],
+    "features": [
+      "Una cicatriz larga en la cara",
+      "Una sonrisa a la que le falta un diente",
+      "Un tatuaje que cuenta una historia",
+      "Heterocromía: un ojo de cada color",
+      "Una mano o dedo que no es el original",
+      "Nunca se separa de un amuleto",
+      "Un mechón de pelo de otro color",
+      "Cojea un poco al caminar",
+      "Habla muy bajito, casi susurrando",
+      "Una risa estruendosa que se oye de lejos",
+      "Siempre huele a hierbas o a humo",
+      "Cicatrices de quemaduras en los brazos"
+    ]
+  },
+  "motives": [
+    "Busco fama y que mi nombre se recuerde.",
+    "Necesito dinero para ayudar a mi familia.",
+    "Huyo de un pasado que no quiero que me alcance.",
+    "Quiero vengarme de quien me arruinó la vida.",
+    "Me manda mi fe, mi maestro o una promesa.",
+    "Tengo sed de aprender y ver el mundo.",
+    "Busco a alguien que desapareció.",
+    "Simplemente me aburría de la vida tranquila."
+  ],
+  "personality": {
+    "acolito": {
+      "traits": ["Idolatro a un héroe de mi fe y cito sus hazañas siempre que puedo.","Encuentro paz incluso en medio del caos.","Veo presagios en todo; los dioses nos hablan todo el tiempo.","Hago amigos con facilidad y me gusta compartir mis creencias.","Soy muy tolerante: todo el mundo busca a su manera.","Conozco mucho de ceremonias y las recito sin darme cuenta.","Soy desconfiado con los forasteros que no rezan.","Me cuesta decidir algo sin consultarlo con mi fe."],
+      "ideals": ["Tradición: las antiguas costumbres sostienen a la comunidad.","Caridad: ayudo a quien lo necesita, sin mirar a quién.","Cambio: la fe debe evolucionar para seguir sirviendo.","Poder: quiero ascender en la jerarquía de mi templo.","Fe: confío en que mi deidad guiará mis pasos.","Aspiración: busco ser digno de mi dios con mis actos."],
+      "bonds": ["Daría mi vida por rescatar una reliquia sagrada que se perdió.","Quiero destruir a quienes profanaron mi templo.","Le debo la vida al sacerdote que me crió.","Algún día volveré al templo donde crecí.","Protejo a los fieles de mi comunidad.","Guardo un texto sagrado que muchos querrían tener."],
+      "flaws": ["Juzgo con dureza a quien no comparte mi fe.","Confío demasiado en la gente de mi jerarquía.","Mi devoción me vuelve terco.","Soy muy suspicaz con todo lo que no conozco.","Siempre espero que los dioses arreglen mis errores.","Escondo una duda de fe que me carcome."]
+    },
+    "criminal": {
+      "traits": ["Siempre tengo un plan para cuando las cosas salen mal.","Estoy tranquilo hasta cuando debería estar nervioso.","Lo primero que hago en un lugar nuevo es fijarme dónde está todo lo valioso.","Prefiero hacer un amigo que un enemigo.","Me cuesta confiar; los que parecen más amables son los peores.","No me importan los peligros: nunca me dijeron las probabilidades.","Cuando me dicen que no, quiero hacerlo más que nunca.","Hablo poco, pero cuando hablo se me escucha."],
+      "ideals": ["Honor: no le robo a quien está igual de mal que yo.","Libertad: las cadenas se hicieron para romperse.","Caridad: robo a los ricos para ayudar a los pobres.","Codicia: lo hago por dinero, nada más.","Gente: me importan mis compañeros, no las leyes.","Redención: siempre hay una salida a esta vida."],
+      "bonds": ["Intento pagar una vieja deuda con quien me salvó.","Mi dinero lo mando a mi familia, que no sabe cómo lo consigo.","Me robaron algo valioso y pienso recuperarlo.","Me convertiré en el mejor ladrón del mundo.","Debo mucho a alguien que me dio una segunda oportunidad.","Quiero vengarme de un noble corrupto que me arruinó."],
+      "flaws": ["Cuando veo algo valioso, no puedo pensar en otra cosa.","Si hay un plan, yo ya encontré cómo sacarle provecho.","Nunca me quedo para ayudar si la cosa se pone fea.","Cualquier apuesta me tienta, aunque sea mala.","Me ponen nervioso las autoridades.","Cuando alguien me pide que no haga algo, lo hago."]
+    },
+    "sabio": {
+      "traits": ["Uso palabras complicadas para parecer más culto.","Me he leído casi toda la biblioteca de mi ciudad y no me canso de contarlo.","Estoy acostumbrado a que me ignoren; ya ni me enojo.","Soy distraído: me pierdo pensando en un problema.","Me encanta resolver acertijos y misterios.","Prefiero escuchar a hablar, así aprendo más.","Soy torpe con la gente pero brillante con los libros.","Explico todo, aunque nadie me lo pida."],
+      "ideals": ["Conocimiento: el camino al poder y a la mejora pasa por aprender.","Belleza: lo que es hermoso nos acerca a la verdad.","Lógica: las emociones no deben nublar el razonamiento.","Sin límites: nada debería limitar el pensamiento.","Poder: el saber es el camino al control.","Superación: busco ser la mejor versión de mí mismo."],
+      "bonds": ["Debo proteger a mis maestros y su biblioteca.","Mi trabajo de años no puede caer en manos equivocadas.","Busco un libro antiguo que perdí y que lo cambiaría todo.","Dedico mi vida a resolver un misterio antiguo.","Quiero demostrar que mi teoría era correcta.","Un rival me robó mi investigación y la va a pagar."],
+      "flaws": ["Me distraigo con facilidad ante cualquier secreto.","Doy por sentado que todos entienden lo que explico.","Soy incapaz de callarme un dato que sé.","Hablo mucho y escucho poco.","Creo que mi opinión es la única bien fundada.","Le tengo miedo al mundo fuera de los libros."]
+    },
+    "soldado": {
+      "traits": ["Soy siempre educado y respetuoso.","Me atormentan los recuerdos de la guerra.","Perdí tantos amigos que me cuesta hacer nuevos.","Cuento historias de combate para romper el hielo.","Puedo mirar a un monstruo a los ojos sin pestañear.","Disfruto de una buena pelea, pero con reglas.","Me preocupo por mis compañeros más que por mí.","Cuando algo sale mal, me pongo a organizar."],
+      "ideals": ["Deber: obedezco a quien lidera con justicia.","Gloria: busco el reconocimiento de mis actos.","Responsabilidad: hago lo que debo y acepto las consecuencias.","Independencia: pienso por mí mismo, no solo obedezco.","Protección: la fuerza se usa para cuidar a los débiles.","Camaradería: la tropa es mi familia."],
+      "bonds": ["Daría la vida por quienes lucharon a mi lado.","Alguien me salvó en batalla y se lo debo.","Mi antigua unidad fue traicionada y quiero saber por qué.","Vivo para que no se olvide a quienes cayeron.","Quiero volver a ver a mi hermano de armas.","Defiendo mi pueblo hasta el final."],
+      "flaws": ["El enemigo que lucha mejor me intimida, aunque no lo admita.","Mi sentido del deber me nubla el juicio.","Obedezco aunque dude.","Si tengo un arma, la uso primero y pregunto después.","Me cuesta perdonar a los desertores.","Bebo para olvidar lo que vi."]
+    },
+    "heroe-del-pueblo": {
+      "traits": ["Juzgo a la gente por sus actos, no por su título.","Ayudo siempre que puedo; no me cuesta nada.","Me siento más cómodo con gente común.","Soy terco y sigo mis corazonadas.","Siempre tengo una frase de mi abuela para la ocasión.","Me da vergüenza que me aplaudan.","Siempre pienso en el pueblo antes que en mí.","Disfruto de las cosas simples: pan, fuego y buena compañía."],
+      "ideals": ["Respeto: todo el mundo merece trato digno.","Destino: algo más grande me puso en este camino.","Igualdad: nadie vale más que otro por haber nacido en cuna de oro.","Libertad: ninguna cadena debe atar a la gente.","Ayuda: los fuertes protegen a los débiles.","Justicia: los poderosos no pueden estar por encima de la ley."],
+      "bonds": ["Tengo una familia a la que le prometí volver.","Hice algo por el pueblo y quiero merecer ese cariño.","Protejo la aldea donde crecí.","Un noble arruinó a mi gente y quiero justicia.","Llevo un objeto de mi madre a todas partes.","Quiero que mis hermanos tengan una vida mejor."],
+      "flaws": ["Me pongo nervioso ante la gente poderosa.","Mi pueblo me dio fama y ya me la creí.","Confío demasiado en quien me sonríe.","Odio perder, aunque sea un juego.","Soy impulsivo cuando veo una injusticia.","Si me piden ayuda, no sé decir que no."]
+    },
+    "ermitanio": {
+      "traits": ["Estuve tanto tiempo solo que me cuesta ser sociable.","Estoy en paz con casi todo.","Tengo una gran curiosidad por todo lo que desconozco.","Me hablo a mí mismo en voz alta sin darme cuenta.","Me pongo nervioso en lugares muy llenos de gente.","Pienso mucho antes de hablar.","Soy tan generoso como ingenuo.","Cuando me enojo, me quedo callado mucho tiempo."],
+      "ideals": ["Bondad: la compasión es la única respuesta.","Conocimiento: lo que no se aprende se pierde.","Libertad: no hay que ser esclavo de nada.","Destino: todo ocurre por una razón.","Soledad: el silencio enseña más que las palabras.","Equilibrio: la naturaleza no pide más de lo que da."],
+      "bonds": ["Busco el sentido de algo que descubrí en mi retiro.","Vigilo un secreto que nadie debe saber.","Tengo una deuda con el viejo maestro que me enseñó.","Quiero reparar el daño que hice antes de aislarme.","Protejo un lugar sagrado.","Volveré a mi refugio algún día."],
+      "flaws": ["Ya no aguanto tantas reglas de la civilización.","Sospecho de todos los que se me acercan.","Mi revelación me hace creer que sé más que los demás.","Soy terco aunque me demuestren que me equivoco.","Me aterra quedarme solo otra vez.","Huyo cuando las cosas se ponen difíciles."]
+    },
+    "noble": {
+      "traits": ["Mi lenguaje es elegante y mis modales, impecables.","Me gusta que me vean con ropa y joyas de lujo.","Estoy acostumbrado a que obedezcan mis órdenes.","Soy generoso con quien me trata con respeto.","Hablo con aire de superioridad sin darme cuenta.","Me aburre la gente común... pero me fascina.","Soy encantador cuando me conviene.","Siento que merezco lo mejor."],
+      "ideals": ["Respeto: el respeto es lo que se le debe a todos.","Responsabilidad: debo proteger a quienes están bajo mi cuidado.","Independencia: vivo por mi cuenta, lejos de mi familia.","Poder: quiero más influencia, cueste lo que cueste.","Familia: la sangre pesa más que cualquier otra cosa.","Obligación noble: los privilegios traen deberes."],
+      "bonds": ["Haré lo que sea para recuperar el honor de mi casa.","Mi familia vale más que cualquier tesoro.","Protejo a quien se encargó de criarme.","Quiero demostrar que valgo más que mi apellido.","Hay un secreto de mi familia que debo guardar.","Debo mucho a quien me ayudó cuando mi familia cayó."],
+      "flaws": ["Juzgo a los demás por su rango.","Mi orgullo me impide pedir ayuda.","Escondo un secreto vergonzoso de mi familia.","Gasto más de lo que tengo.","Me cuesta aceptar un 'no' como respuesta.","Soy engreído y lo noto tarde."]
+    },
+    "forastero": {
+      "traits": ["Me siento mejor junto al fuego que en una cama.","Me distraigo mirando animales y plantas.","Hablo poco: cuando lo hago, es importante.","Siempre tengo un plan de escape.","Disfruto la soledad, pero también la compañía honesta.","Me lleva tiempo confiar, pero cuando lo hago es para siempre.","Tengo un humor seco que no todos entienden.","Me fijo en los rastros: huellas, humo, ramas rotas."],
+      "ideals": ["Cambio: la vida es como el clima, siempre cambia.","Bien mayor: la tribu es más importante que uno solo.","Honor: si deshonro mi palabra, no soy nada.","Libertad: nadie me dice dónde debo caminar.","Naturaleza: el mundo salvaje merece respeto.","Gloria: quiero que me recuerden como cazador legendario."],
+      "bonds": ["Mi familia, mi tribu, es lo único que importa.","Un lugar sagrado de mi infancia me llama de vuelta.","Quiero vengar a quienes destruyeron mi hogar.","Le debo mi vida a un animal que me ayudó.","Protejo un bosque o río que es mi hogar.","Busco a un familiar que se fue lejos."],
+      "flaws": ["Me cuesta la vida en ciudades grandes.","Bebo demasiado cuando estoy rodeado de gente.","Me pierdo en los rencores viejos.","Soy desconfiado con lo que no puedo ver venir.","Mi franqueza ofende a muchos.","Siempre prefiero irme antes que quedarme a discutir."]
+    }
+  }
+}

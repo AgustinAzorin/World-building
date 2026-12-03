@@ -1,4 +1,4 @@
-import { ABILITIES, type AbilityKey, type Sheet } from '../lib/api'
+import { ABILITIES, type AbilityKey, type Bio, type Sheet } from '../lib/api'
 import { modStyle, signed } from '../lib/rules'
 import { RichText, Term } from './glossary/Glossary'
 import { Panel } from './ui'
@@ -17,16 +17,75 @@ function Stat({ label, value, sub }: { label: React.ReactNode; value: React.Reac
   )
 }
 
-/** Parte 1 de la hoja: lo que influye directamente en la aventura. */
-export function SheetView({ sheet }: { sheet: Sheet }) {
+function Text({ label, value }: { label: string; value: string }) {
+  if (!value.trim()) return null
+  return (
+    <div>
+      <dt className="text-xs uppercase tracking-wider text-parchment-dim">{label}</dt>
+      <dd className="whitespace-pre-wrap break-words">{value}</dd>
+    </div>
+  )
+}
+
+/** Apariencia, personalidad e historia: texto libre del jugador (React lo escapa; no se interpreta como HTML). */
+function BioPanels({ bio, alignment }: { bio: Bio; alignment?: string }) {
+  const look = [['Edad', bio.age], ['Altura', bio.height], ['Peso', bio.weight], ['Ojos', bio.eyes], ['Pelo', bio.hair], ['Piel', bio.skin], ['Complexión', bio.build]]
+    .filter(([, v]) => v?.trim())
+  const hasLook = look.length > 0 || bio.features.trim()
+  const hasPersonality = alignment || [bio.traits, bio.ideal, bio.bond, bio.flaw].some((v) => v.trim())
+  const hasStory = [bio.motive, bio.backstory, bio.allies].some((v) => v.trim())
+  if (!hasLook && !hasPersonality && !hasStory) return null
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {hasLook && (
+        <Panel title="Apariencia">
+          <dl className="space-y-2 text-sm">
+            {look.length > 0 && (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                {look.map(([k, v]) => <div key={k}><dt className="inline text-parchment-dim">{k}: </dt><dd className="inline">{v}</dd></div>)}
+              </div>
+            )}
+            <Text label="Rasgos distintivos" value={bio.features} />
+          </dl>
+        </Panel>
+      )}
+      {hasPersonality && (
+        <Panel title="Personalidad">
+          <dl className="space-y-2 text-sm">
+            {alignment && <div><dt className="text-xs uppercase tracking-wider text-parchment-dim"><Term id="alineamiento">Alineamiento</Term></dt><dd>{alignment}</dd></div>}
+            <Text label="Rasgos" value={bio.traits} />
+            <Text label="Ideal" value={bio.ideal} />
+            <Text label="Vínculo" value={bio.bond} />
+            <Text label="Defecto" value={bio.flaw} />
+          </dl>
+        </Panel>
+      )}
+      {hasStory && (
+        <Panel title="Historia" className="md:col-span-2">
+          <dl className="space-y-3 text-sm">
+            <Text label="Por qué se volvió aventurero" value={bio.motive} />
+            <Text label="Su historia" value={bio.backstory} />
+            <Text label="Aliados y organizaciones" value={bio.allies} />
+          </dl>
+        </Panel>
+      )}
+    </div>
+  )
+}
+
+/** La hoja del personaje: parte 1 (lo que influye en la aventura) y, si hay, apariencia e historia. */
+export function SheetView({ sheet, bio, portraitSrc }: { sheet: Sheet; bio?: Bio; portraitSrc?: string }) {
   const hasAttacks = sheet.attacks.length > 0
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="font-display text-3xl font-extrabold">{sheet.name || 'Sin nombre'}</h2>
-        <p className="text-parchment-dim">
-          {[sheet.race, sheet.class, sheet.background].filter(Boolean).join(' · ') || 'Todavía sin elegir'} · Nivel {sheet.level}
-        </p>
+      <div className="flex items-center gap-4">
+        {portraitSrc && <img src={portraitSrc} alt={`Retrato de ${sheet.name}`} className="h-36 w-28 shrink-0 rounded-xl border border-parchment/20 object-cover" />}
+        <div>
+          <h2 className="font-display text-3xl font-extrabold">{sheet.name || 'Sin nombre'}</h2>
+          <p className="text-parchment-dim">
+            {[sheet.race, sheet.class, sheet.background].filter(Boolean).join(' · ') || 'Todavía sin elegir'} · Nivel {sheet.level}
+          </p>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -140,6 +199,8 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
           )}
         </Panel>
       </div>
+
+      {bio && <BioPanels bio={bio} alignment={sheet.alignment} />}
     </div>
   )
 }

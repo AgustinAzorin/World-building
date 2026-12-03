@@ -59,6 +59,17 @@ export const api = {
   updateCharacter: (id: number, c: Choices) => request<CharacterOut>(`/api/characters/${id}`, send('PUT', c)),
   deleteCharacter: (id: number) => request<void>(`/api/characters/${id}`, send('DELETE')),
 
+  uploadPortrait: async (id: number, file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    const res = await fetch(`/api/characters/${id}/portrait`, {
+      method: 'POST', body, credentials: 'same-origin', headers: { 'X-Requested-With': 'wb' },
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new ApiError(res.status, data.error ?? 'No se pudo subir el retrato')
+  },
+  deletePortrait: (id: number) => request<void>(`/api/characters/${id}/portrait`, send('DELETE')),
+
   art: () => request<ArtItem[]>('/api/art'),
   deleteArt: (kind: ArtKind, refId: string) => request<void>(`/api/dm/art/${kind}/${refId}`, send('DELETE')),
   uploadArt: async (kind: ArtKind, refId: string, file: File) => {
@@ -72,6 +83,8 @@ export const api = {
     return data as ArtItem
   },
 }
+
+export const portraitUrl = (id: number, v: string) => `/api/characters/${id}/portrait?v=${encodeURIComponent(v)}`
 
 export const artUrl = (a: ArtItem) => `/api/art/${a.kind}/${a.refId}?v=${encodeURIComponent(a.v)}`
 
@@ -121,7 +134,22 @@ export interface Item {
 export interface GlossaryEntry { id: string; term: string; aliases: string[]; short: string; long: string }
 export interface Ruleset {
   races: Race[]; classes: ClassDef[]; backgrounds: Background[]; skills: Skill[]
-  feats: Feat[]; items: Item[]; glossary: GlossaryEntry[]
+  feats: Feat[]; items: Item[]; glossary: GlossaryEntry[]; story: StoryRules
+}
+
+export interface Personality { traits: string[]; ideals: string[]; bonds: string[]; flaws: string[] }
+export interface StoryRules {
+  alignments: { id: string; name: string; desc: string }[]
+  look: { eyes: string[]; hair: string[]; skin: string[]; build: string[]; features: string[] }
+  motives: string[]
+  personality: Record<string, Personality>
+}
+
+/** Apariencia, personalidad e historia (parte 2 de la hoja). Todo es texto libre y opcional. */
+export interface Bio {
+  alignment: string; age: string; height: string; weight: string
+  eyes: string; hair: string; skin: string; build: string; features: string
+  traits: string; ideal: string; bond: string; flaw: string; motive: string; backstory: string; allies: string
 }
 
 export type AbilityMethod = 'standard' | 'pointbuy' | 'roll'
@@ -141,6 +169,7 @@ export interface Choices {
   choices: Record<string, string>
   equip: Record<string, string>
   weapons: Record<string, string>
+  story: Bio
 }
 
 export interface Problem { step: string; msg: string }
@@ -155,9 +184,9 @@ export interface Sheet {
   features: Trait[]
   attacks: { name: string; bonus: number; damage: string; props: string[]; prof: boolean }[]
   items: { id: string; name: string; qty: number; desc?: string }[]
-  backgroundGear: string; gold: number
+  backgroundGear: string; gold: number; alignment?: string
 }
 export interface CharacterOut {
   id: number; ownerId: number; owner: string; name: string
-  choices: Choices; sheet: Sheet; problems: Problem[]; createdAt: string; updatedAt: string
+  choices: Choices; sheet: Sheet; problems: Problem[]; portrait: string; createdAt: string; updatedAt: string
 }

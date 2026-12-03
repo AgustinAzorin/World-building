@@ -270,3 +270,81 @@ func TestDMChoosesAbilityMethod(t *testing.T) {
 		t.Errorf("editar con su método original: %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestPortraitFlow(t *testing.T) {
+	e := setupGame(t)
+	id := create(t, e, e.mate)
+	path := "/api/characters/" + itoa(id) + "/portrait"
+
+	if do(e.h, "GET", path, nil, e.mate).Code != 404 {
+		t.Error("sin retrato debería dar 404")
+	}
+	if upload(e.h, path, tinyPNG, true, e.euge).Code != 404 {
+		t.Error("otro jugador no sube retratos ajenos")
+	}
+	if upload(e.h, path, tinyPNG, true, e.dm).Code != 404 {
+		t.Error("el DM no sube retratos ajenos")
+	}
+	if upload(e.h, path, tinyPNG, false, e.mate).Code != 400 {
+		t.Error("sin X-Requested-With debería rechazarse")
+	}
+	if upload(e.h, path, []byte("<svg onload=alert(1)>"), true, e.mate).Code != 415 {
+		t.Error("SVG debería rechazarse")
+	}
+	if rec := upload(e.h, path, tinyPNG, true, e.mate); rec.Code != 200 {
+		t.Fatalf("subir: %d %s", rec.Code, rec.Body)
+	}
+	if rec := upload(e.h, path, tinyPNG, true, e.mate); rec.Code != 200 {
+		t.Fatal(rec.Code)
+	}
+	if m, _ := filepath.Glob(filepath.Join(e.artDir, "*")); len(m) != 1 {
+		t.Errorf("el reemplazo debería dejar un solo archivo: %v", m)
+	}
+	if do(e.h, "GET", path, nil, e.mate).Code != 200 || do(e.h, "GET", path, nil, e.dm).Code != 200 {
+		t.Error("dueño y DM ven el retrato")
+	}
+	if do(e.h, "GET", path, nil, e.euge).Code != 404 {
+		t.Error("otro jugador no ve el retrato")
+	}
+	var got characterOut
+	json.Unmarshal(do(e.h, "GET", "/api/characters/"+itoa(id), nil, e.mate).Body.Bytes(), &got)
+	if got.Portrait == "" {
+		t.Error("el personaje debería informar su retrato")
+	}
+	if do(e.h, "DELETE", path, nil, e.euge).Code != 404 {
+		t.Error("otro jugador no borra el retrato")
+	}
+	if do(e.h, "DELETE", path, nil, e.mate).Code != 204 {
+		t.Error("el dueño borra el retrato")
+	}
+	if m, _ := filepath.Glob(filepath.Join(e.artDir, "*")); len(m) != 0 {
+		t.Errorf("quedó el archivo: %v", m)
+	}
+	// borrar el personaje limpia el archivo
+	upload(e.h, path, tinyPNG, true, e.mate)
+	if do(e.h, "DELETE", "/api/characters/"+itoa(id), nil, e.mate).Code != 204 {
+		t.Fatal("borrar personaje")
+	}
+	if m, _ := filepath.Glob(filepath.Join(e.artDir, "*")); len(m) != 0 {
+		t.Errorf("quedó el retrato huérfano: %v", m)
+	}
+}
+
+func TestStoryIsSavedAndValidated(t *testing.T) {
+	e := setupGame(t)
+	c := validChars()
+	c["story"] = map[string]any{"alignment": "nb", "age": "30", "backstory": "Crecí en la frontera."}
+	rec := do(e.h, "POST", "/api/characters", c, e.mate)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("crear: %d %s", rec.Code, rec.Body)
+	}
+	var got characterOut
+	json.Unmarshal(rec.Body.Bytes(), &got)
+	if got.Choices.Story.Backstory != "Crecí en la frontera." || got.Sheet.Alignment != "Neutral bueno" {
+		t.Errorf("historia no guardada: %+v", got.Choices.Story)
+	}
+	c["story"] = map[string]any{"alignment": "xx"}
+	if do(e.h, "POST", "/api/characters", c, e.mate).Code != 422 {
+		t.Error("alineamiento inválido debería dar 422")
+	}
+}

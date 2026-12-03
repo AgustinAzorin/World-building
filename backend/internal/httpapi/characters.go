@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	maxCharBody       = 16 << 10
+	maxCharBody       = 32 << 10
 	maxCharsPerPlayer = 12
 )
 
@@ -25,6 +25,7 @@ type characterOut struct {
 	Choices   rules.Choices   `json:"choices"`
 	Sheet     rules.Sheet     `json:"sheet"`
 	Problems  []rules.Problem `json:"problems"`
+	Portrait  string          `json:"portrait"` // versión del retrato; vacío si no tiene
 	CreatedAt string          `json:"createdAt"`
 	UpdatedAt string          `json:"updatedAt"`
 }
@@ -60,7 +61,7 @@ func (s *Server) present(c *db.Character) characterOut {
 		probs = []rules.Problem{}
 	}
 	return characterOut{ID: c.ID, OwnerID: c.ProfileID, Owner: c.Owner, Name: sheet.Name, Choices: ch,
-		Sheet: sheet, Problems: probs, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+		Sheet: sheet, Problems: probs, Portrait: c.Portrait, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
 }
 
 func (s *Server) getRules(w http.ResponseWriter, r *http.Request) {
@@ -238,9 +239,13 @@ func (s *Server) deleteCharacter(w http.ResponseWriter, r *http.Request) {
 	if c == nil {
 		return
 	}
+	pt, _ := s.store.GetPortrait(c.ID)
 	if err := s.store.DeleteCharacter(c.ID); err != nil {
 		writeErr(w, http.StatusInternalServerError, "Error interno")
 		return
+	}
+	if pt != nil {
+		s.removeImage(pt.File)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -41,7 +41,13 @@ Registro de elecciones para revisarlas más adelante. Formato: decisión → mot
 - **Ilustraciones del DM:** una por raza, clase y trasfondo, en `ART_DIR` (mismo volumen que la base). La subida valida el tipo **por contenido** (PNG/JPEG/WebP; SVG rechazado), máximo 2 MB, nombre aleatorio, y se sirve con `nosniff` y CSP `sandbox`. Es multipart (no pasa por la regla "POST = JSON"), así que exige la cabecera `X-Requested-With: wb` (defensa CSRF extra a `SameSite=Strict`). Sin imagen se ve un marco con la inicial: nada de arte generado.
 - **Simplificaciones conocidas:** idiomas extra, trucos/hechizos y el enemigo predilecto se eligen fuera de esta hoja; las armas "a elección" se eligen de la lista real del SRD; la Defensa/Duelo/Arquería se aplican al cálculo, el resto de estilos de combate son texto.
 
+## Apariencia, personalidad e historia (parte 2 de la hoja)
+- **Todo opcional y en texto libre:** las elecciones del jugador llevan un bloque `story` (alineamiento, edad/altura/peso, ojos/pelo/piel/complexión, rasgos distintivos, rasgos de personalidad, ideal, vínculo, defecto, motivación, historia, aliados). El servidor solo valida el largo de cada campo y que el alineamiento exista: nunca bloquea crear el personaje por no completarlo. Los problemas se reportan en los pasos `look` y `story`.
+- **Tablas de ejemplo** (`rules/data/story.json`): rasgos d8 e ideales/vínculos/defectos d6 **por trasfondo** (originales, escritas para esta mesa, porque el SRD solo trae las del Acólito), más tablas de aspecto y de motivación. La UI deja tirar el dado o elegir una fila, pero el resultado cae en un campo editable. Los rasgos de personalidad se limitan a dos (el nuevo reemplaza al más viejo). `check()` falla al arrancar si un trasfondo no tiene sus tablas completas.
+- **Retrato:** lo sube el dueño del personaje (el DM y el dueño lo ven; otros jugadores reciben 404). Misma validación que las ilustraciones (tipo real por contenido, máx. 2 MB, sin SVG, nombre aleatorio, `X-Requested-With`), guardado en `ART_DIR` y tabla `character_portraits` con borrado en cascada; al borrar el personaje o el retrato también se borra el archivo. Se sube **después** de guardar: en el asistente la imagen solo vive en el navegador (no se guarda en el borrador), y si la subida falla el personaje igual queda guardado y se avisa.
+- **Texto del jugador:** se muestra con `whitespace-pre-wrap` y React lo escapa; nunca se interpreta como HTML ni como glosario.
+
 ## Pendiente / próximas iteraciones
-- Hoja parte 2 (apariencia, historia, personalidad) y parte 3 (hechizos); subir de nivel.
+- Hoja parte 3 (hechizos); subir de nivel.
 - Panel del DM: resetear contraseñas desde la UI, alta/baja de perfiles.
 - Backups automáticos del `.db` y de `ART_DIR`, y elección de hosting (Fly.io/Railway/VPS).

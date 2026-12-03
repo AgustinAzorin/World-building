@@ -85,6 +85,7 @@ func New(store *db.Store, cfg Config, static fs.FS) http.Handler {
 			r.Get("/characters/{id}", s.getCharacter)
 			r.Put("/characters/{id}", s.updateCharacter)
 			r.Delete("/characters/{id}", s.deleteCharacter)
+			r.Delete("/characters/{id}/portrait", s.deletePortrait)
 			r.Get("/dm/characters", s.listAllCharacters)
 
 			r.Get("/settings", s.getSettings)
@@ -95,6 +96,8 @@ func New(store *db.Store, cfg Config, static fs.FS) http.Handler {
 		})
 		// Imágenes: la descarga es cacheable y la subida es multipart (protegida con X-Requested-With).
 		r.Get("/art/{kind}/{ref}", s.getArt)
+		r.Get("/characters/{id}/portrait", s.getPortrait)
+		r.Post("/characters/{id}/portrait", s.putPortrait)
 		r.Post("/dm/art/{kind}/{ref}", s.putArt)
 	})
 	if static != nil {

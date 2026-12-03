@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api } from '../lib/api'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { api, portraitUrl } from '../lib/api'
 import { useRules } from '../lib/rules'
 import { useMe } from '../lib/useMe'
 import { SheetView } from '../components/SheetView'
@@ -12,6 +12,7 @@ export function CharacterPage() {
   const id = Number(useParams().id)
   const me = useMe().data
   const navigate = useNavigate()
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
   const qc = useQueryClient()
   const rules = useRules() // carga el glosario para los términos resaltados
   const q = useQuery({ queryKey: ['character', id], queryFn: () => api.character(id) })
@@ -49,10 +50,9 @@ export function CharacterPage() {
                   </div>
                 )}
               </div>
-              <p className="mb-4 text-sm text-parchment-dim">
-                Esta es la primera parte de la hoja: lo que influye directamente en la aventura. La apariencia, la historia y los hechizos llegan más adelante.
-              </p>
-              <SheetView sheet={ch.sheet} />
+              {notice && <p role="status" className="mb-4 rounded-lg border border-ember/50 bg-ember/10 px-3 py-2 text-sm">{notice}</p>}
+              <SheetView sheet={ch.sheet} bio={ch.choices.story} portraitSrc={ch.portrait ? portraitUrl(ch.id, ch.portrait) : undefined} />
+              <p className="mt-4 text-sm text-parchment-dim">Los hechizos llegan más adelante.</p>
             </>
           )}
         </div>

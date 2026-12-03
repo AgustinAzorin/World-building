@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { api, type AbilityMethod } from '../../lib/api'
-import { emptyChoices, useRules, useSettings } from '../../lib/rules'
+import { emptyChoices, useRules, useSettings, withDefaults } from '../../lib/rules'
 import { startingBase } from './helpers'
 import { useMe } from '../../lib/useMe'
 import { Wizard, loadDraft } from './Wizard'
@@ -37,10 +37,11 @@ export function WizardPage() {
             key={characterId ?? 'new'}
             rules={rules.data}
             characterId={characterId}
+            savedPortrait={existing.data?.portrait}
             draftKey={characterId ? undefined : `wb-draft-v1-${me.data.id}`}
             initial={
               characterId
-                ? { c: { ...emptyChoices(), ...existing.data!.choices }, step: 7, pool: [] }
+                ? { c: withDefaults(existing.data!.choices), step: 9, pool: [] }
                 : withMethod(loadDraft(`wb-draft-v1-${me.data.id}`), settings.data.abilityMethod)
             }
           />

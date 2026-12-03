@@ -1,6 +1,9 @@
 package rules
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func mustRules(t *testing.T) *Ruleset {
 	t.Helper()
@@ -164,6 +167,24 @@ func TestSorcererDraconicAC(t *testing.T) {
 	// 13 + Des(+2) = 15; PG = 6 + Con(+1) + 1 = 8.
 	if sh.AC != 15 || sh.HP != 8 {
 		t.Errorf("CA %d (15) PG %d (8)", sh.AC, sh.HP)
+	}
+}
+
+func TestStoryValidation(t *testing.T) {
+	rs := mustRules(t)
+	c := fighter()
+	c.Story = Bio{Alignment: "lb", Age: "25", Backstory: "Soldado retirado."}
+	sh, probs := rs.Compute(c)
+	if len(probs) != 0 || sh.Alignment != "Legal bueno" {
+		t.Fatalf("historia válida: %v %q", probs, sh.Alignment)
+	}
+	c.Story.Alignment = "inventado"
+	if _, probs := rs.Compute(c); !hasStep(probs, "story") {
+		t.Error("un alineamiento inexistente debería fallar")
+	}
+	c.Story = Bio{Backstory: strings.Repeat("á", 3001)}
+	if _, probs := rs.Compute(c); !hasStep(probs, "story") {
+		t.Error("una historia de más de 3000 caracteres debería fallar")
 	}
 }
 
