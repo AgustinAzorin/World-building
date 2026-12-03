@@ -124,3 +124,13 @@ body {
   .seat-dm .seat-btn, .seat-standing .seat-btn { position: relative; }
   .seat-dm .seat-name, .seat-standing .seat-name { position: absolute; top: calc(100% - 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 }
+
+/* ───────── Glosario: palabras del juego ───────── */
+.term {
+  all: unset; cursor: help; display: inline;
+  color: var(--color-ember-hot);
+  border-bottom: 1.5px dotted rgba(240,184,72,.7);
+  transition: background-color .15s;
+}
+.term:hover, .term[aria-expanded='true'] { background: rgba(224,160,48,.16); border-bottom-style: solid; }
+.term:focus-visible { outline: 2px solid var(--color-ember-hot); outline-offset: 2px; border-radius: 3px; }

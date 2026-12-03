@@ -29,7 +29,18 @@ Registro de elecciones para revisarlas más adelante. Formato: decisión → mot
 - Identidad propia "taberna/grimorio": fondo oscuro con brasas y grano, acento ámbar, tipografía Cinzel. Cada perfil es un **escudo heráldico SVG** con emblema propio (corona, espada, hoja, luna, ola, llama, cuervo, estrella) y su color, en lugar de caritas. El DM va destacado arriba con borde dorado.
 - Mobile-first (los jugadores van a entrar desde el celular), foco visible, soporte de teclado y `prefers-reduced-motion`.
 
+## Personajes (parte 1 de la hoja)
+- **Alcance:** solo la primera parte de la hoja (atributos, raza, clase, trasfondo, competencias, dote, equipo), **nivel 1**. Apariencia/historia y hechizos quedan para después.
+- **Reglas como datos:** `backend/internal/rules/data/*.json` (razas, clases, trasfondos, habilidades, dotes, objetos, glosario), embebidos con `go:embed` y verificados al arrancar (referencias cruzadas). Corregir o ampliar contenido (homebrew incluido) es editar JSON, sin tocar código. Base: SRD 5.1 en español; los trasfondos y las dotes extra (Soldado, Criminal, Alerta…) están reescritos con texto propio solo con su mecánica.
+- **El servidor es la fuente de verdad:** el cliente envía **solo elecciones** (`Choices`); el servidor valida (método de atributos, habilidades repetidas, requisitos de dotes, armas elegidas…) y **recalcula** modificadores, PG, CA, salvaciones, habilidades y ataques (`rules.Compute`). Así no hay lógica duplicada ni hojas manipulables. El asistente usa `POST /api/characters/preview` para mostrar la hoja en vivo y los pasos que faltan (`problems`).
+- **Persistencia:** la tabla `characters` guarda las elecciones como JSON; la hoja se recalcula al leer. Si se corrige una regla, todos los personajes se actualizan solos.
+- **Permisos:** cada jugador ve y edita solo lo suyo (un ajeno responde 404 para no revelar que existe); el DM ve todos pero no edita ni crea personajes de jugadores.
+- **Atributos por tirada:** el servidor acepta valores 3–18 y la UI tira una sola vez (se guarda en el borrador). Es honor-system a propósito: son amigos y el DM ve el método. Si hiciera falta, las tiradas pasarían a hacerse en el servidor.
+- **Glosario estilo Paradox:** el texto de las reglas es texto plano; el componente `RichText` busca términos del glosario (y alias) y los resalta solos, **solo la primera vez** en cada bloque para no saturar; las siglas cortas (CA, DES…) solo cuentan en mayúsculas. `Term` hace lo mismo a mano. El popup abre con hover, foco, toque, y se cierra con Esc o tocando afuera; muestra una descripción corta y un "Ver más".
+- **Ilustraciones del DM:** una por raza, clase y trasfondo, en `ART_DIR` (mismo volumen que la base). La subida valida el tipo **por contenido** (PNG/JPEG/WebP; SVG rechazado), máximo 2 MB, nombre aleatorio, y se sirve con `nosniff` y CSP `sandbox`. Es multipart (no pasa por la regla "POST = JSON"), así que exige la cabecera `X-Requested-With: wb` (defensa CSRF extra a `SameSite=Strict`). Sin imagen se ve un marco con la inicial: nada de arte generado.
+- **Simplificaciones conocidas:** idiomas extra, trucos/hechizos y el enemigo predilecto se eligen fuera de esta hoja; las armas "a elección" se eligen de la lista real del SRD; la Defensa/Duelo/Arquería se aplican al cálculo, el resto de estilos de combate son texto.
+
 ## Pendiente / próximas iteraciones
-- Modelo de personaje D&D 5e (clase, raza, trasfondo, atributos, hechizos) con asistente guiado para novatos y un glosario del mundo propio.
-- Panel del DM: ver personajes de todos, resetear contraseñas desde la UI, alta/baja de perfiles.
-- Backups automáticos del `.db` y elección de hosting (Fly.io/Railway/VPS).
+- Hoja parte 2 (apariencia, historia, personalidad) y parte 3 (hechizos); subir de nivel.
+- Panel del DM: resetear contraseñas desde la UI, alta/baja de perfiles.
+- Backups automáticos del `.db` y de `ART_DIR`, y elección de hosting (Fly.io/Railway/VPS).

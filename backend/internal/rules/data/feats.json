@@ -1,0 +1,6 @@
+[
+  {"id":"luchador","name":"Luchador","desc":"Se te da bien el cuerpo a cuerpo y la lucha libre. Tenés ventaja en las tiradas de ataque contra una criatura que estés agarrando. Además, con tu acción podés intentar inmovilizar a una criatura que ya estés agarrando (las dos quedan apresadas hasta que termine el agarre).","prereq":{"ability":"str","min":13}},
+  {"id":"alerta","name":"Alerta","initiative":5,"desc":"Siempre estás atento al peligro. Ganás +5 a la iniciativa, no podés ser sorprendido mientras estés consciente y los atacantes ocultos no tienen ventaja contra vos."},
+  {"id":"duro","name":"Duro","hpPerLevel":2,"desc":"Tu salud es superior a la normal. Tus puntos de golpe máximos aumentan en 2 por cada nivel que tengas (y en 2 más por cada nivel futuro)."},
+  {"id":"afortunado","name":"Afortunado","desc":"Tenés 3 puntos de suerte por descanso largo. Podés gastar uno para tirar un d20 adicional en una tirada de ataque, prueba o salvación y elegir cuál usar; también contra los ataques que recibís."}
+]

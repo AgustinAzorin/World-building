@@ -1,0 +1,185 @@
+package rules
+
+import "testing"
+
+func mustRules(t *testing.T) *Ruleset {
+	t.Helper()
+	rs, err := Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rs
+}
+
+func TestDataLoads(t *testing.T) {
+	rs := mustRules(t)
+	if len(rs.Races) < 9 || len(rs.Classes) != 12 || len(rs.Skills) != 18 {
+		t.Fatalf("faltan datos: %d razas, %d clases, %d habilidades", len(rs.Races), len(rs.Classes), len(rs.Skills))
+	}
+}
+
+func fighter() Choices {
+	return Choices{
+		Name: "Brenna", RaceID: "humano", ClassID: "guerrero", BackgroundID: "soldado", Method: "standard",
+		Base:        map[string]int{"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 12, "cha": 10},
+		ClassSkills: []string{"percepcion", "supervivencia"},
+		Picks:       map[string]string{"estilo": "defensa"},
+		Equip:       map[string]string{"armadura": "mallas", "armas": "marcial-escudo", "secundaria": "hachas", "paquete": "explorador"},
+		Weapons:     map[string]string{"armas/0": "espada-larga"},
+	}
+}
+
+func TestFighterSheet(t *testing.T) {
+	rs := mustRules(t)
+	sh, probs := rs.Compute(fighter())
+	if len(probs) != 0 {
+		t.Fatalf("problemas inesperados: %v", probs)
+	}
+	// Humano suma +1 a todo: Con 14 → 15 (mod +2). PG = 10 + 2 = 12.
+	if sh.HP != 12 {
+		t.Errorf("PG = %d, quiero 12", sh.HP)
+	}
+	// Cota de mallas 16 + escudo 2 + Defensa 1 = 19.
+	if sh.AC != 19 {
+		t.Errorf("CA = %d, quiero 19", sh.AC)
+	}
+	if sh.Abilities["str"].Total != 16 || sh.Abilities["str"].Mod != 3 {
+		t.Errorf("Fuerza: %+v", sh.Abilities["str"])
+	}
+	if !sh.Saves["str"].Prof || sh.Saves["str"].Bonus != 5 {
+		t.Errorf("salvación de Fuerza: %+v", sh.Saves["str"])
+	}
+	var atk *AttackOut
+	for i := range sh.Attacks {
+		if sh.Attacks[i].Name == "Espada larga" {
+			atk = &sh.Attacks[i]
+		}
+	}
+	// +3 Fue +2 competencia = +5.
+	if atk == nil || atk.Bonus != 5 {
+		t.Errorf("ataque con espada larga: %+v", atk)
+	}
+}
+
+func TestMissingChoicesAreProblems(t *testing.T) {
+	rs := mustRules(t)
+	_, probs := rs.Compute(Choices{})
+	steps := map[string]bool{}
+	for _, p := range probs {
+		steps[p.Step] = true
+	}
+	for _, s := range []string{"name", "race", "class", "background", "abilities"} {
+		if !steps[s] {
+			t.Errorf("falta problema para el paso %s", s)
+		}
+	}
+}
+
+func TestAbilityMethods(t *testing.T) {
+	rs := mustRules(t)
+	c := fighter()
+	c.Base = map[string]int{"str": 15, "dex": 15, "con": 15, "int": 8, "wis": 8, "cha": 8} // estándar inválido
+	if _, probs := rs.Compute(c); !hasStep(probs, "abilities") {
+		t.Error("la serie estándar repetida debería fallar")
+	}
+	c.Method = "pointbuy" // 9+9+9 = 27 → válido
+	if _, probs := rs.Compute(c); hasStep(probs, "abilities") {
+		t.Errorf("27 puntos exactos deberían valer: %v", probs)
+	}
+	c.Base["int"] = 15 // 36 puntos
+	if _, probs := rs.Compute(c); !hasStep(probs, "abilities") {
+		t.Error("más de 27 puntos debería fallar")
+	}
+	c.Method = "roll"
+	c.Base["int"] = 19
+	if _, probs := rs.Compute(c); !hasStep(probs, "abilities") {
+		t.Error("19 tirado debería fallar")
+	}
+}
+
+func TestRogueExpertiseAndSkillConflicts(t *testing.T) {
+	rs := mustRules(t)
+	c := Choices{
+		Name: "Sombra", RaceID: "elfo-alto", ClassID: "picaro", BackgroundID: "criminal", Method: "standard",
+		Base:        map[string]int{"str": 8, "dex": 15, "con": 12, "int": 13, "wis": 10, "cha": 14},
+		ClassSkills: []string{"sigilo", "percepcion", "persuasion", "juego-manos"}, // sigilo ya viene del trasfondo, percepción de la raza
+		Expertise:   []string{"sigilo", "juego-manos"},
+		Equip:       map[string]string{"arma": "estoque", "distancia": "arco", "paquete": "ladron"},
+	}
+	if _, probs := rs.Compute(c); !hasStep(probs, "skills") {
+		t.Error("elegir una habilidad repetida debería ser un problema")
+	}
+	c.ClassSkills = []string{"acrobacias", "perspicacia", "persuasion", "juego-manos"}
+	sh, probs := rs.Compute(c)
+	if len(probs) != 0 {
+		t.Fatalf("problemas: %v", probs)
+	}
+	for _, s := range sh.Skills {
+		// Des 15+2 = 17 → +3; competencia +2; pericia +2 = 7
+		if s.ID == "sigilo" && s.Bonus != 7 {
+			t.Errorf("Sigilo = %d, quiero 7", s.Bonus)
+		}
+	}
+}
+
+func TestFeatPrereqAndVariantHuman(t *testing.T) {
+	rs := mustRules(t)
+	c := fighter()
+	c.RaceID = "humano-variante"
+	c.RaceAsi = []string{"str", "con"}
+	c.RaceSkills = []string{"historia"}
+	c.Feat = "luchador"
+	if sh, probs := rs.Compute(c); len(probs) != 0 || sh.Abilities["str"].Total != 16 {
+		t.Fatalf("humano variante: %v %+v", probs, sh.Abilities["str"])
+	}
+	c.Base["str"] = 8
+	c.Base["wis"] = 15
+	if _, probs := rs.Compute(c); !hasStep(probs, "skills") {
+		t.Error("Luchador con Fuerza 9 debería fallar el requisito")
+	}
+}
+
+func TestInvalidPickRejected(t *testing.T) {
+	rs := mustRules(t)
+	c := fighter()
+	c.Weapons["armas/0"] = "daga" // no es arma marcial
+	if _, probs := rs.Compute(c); !hasStep(probs, "equipment") {
+		t.Error("un arma que no es marcial no debería aceptarse")
+	}
+}
+
+func TestSorcererDraconicAC(t *testing.T) {
+	rs := mustRules(t)
+	c := Choices{
+		Name: "Ember", RaceID: "draconido", ClassID: "hechicero", BackgroundID: "noble", Method: "standard",
+		Base:        map[string]int{"str": 8, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 15},
+		ClassSkills: []string{"arcanos", "intimidacion"},
+		Picks:       map[string]string{"origen": "draconico", "linaje-draconico": "rojo"},
+		Equip:       map[string]string{"arma": "ballesta", "foco": "arcano", "paquete": "explorador"},
+	}
+	sh, probs := rs.Compute(c)
+	if len(probs) != 0 {
+		t.Fatalf("problemas: %v", probs)
+	}
+	// 13 + Des(+2) = 15; PG = 6 + Con(+1) + 1 = 8.
+	if sh.AC != 15 || sh.HP != 8 {
+		t.Errorf("CA %d (15) PG %d (8)", sh.AC, sh.HP)
+	}
+}
+
+func TestMod(t *testing.T) {
+	for score, want := range map[int]int{8: -1, 9: -1, 10: 0, 11: 0, 12: 1, 15: 2, 16: 3, 7: -2, 1: -5, 20: 5} {
+		if got := mod(score); got != want {
+			t.Errorf("mod(%d)=%d, quiero %d", score, got, want)
+		}
+	}
+}
+
+func hasStep(probs []Problem, step string) bool {
+	for _, p := range probs {
+		if p.Step == step {
+			return true
+		}
+	}
+	return false
+}

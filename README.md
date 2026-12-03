@@ -41,6 +41,7 @@ docker compose exec app seed      # crea perfiles y muestra contraseñas tempora
 | `TRUSTED_PROXY_HOPS` | Cuántos proxies de confianza hay delante (Fly/Railway/Render/nginx = `1`; ninguno = `0`). Define de dónde sale la IP real del cliente para el bloqueo de intentos. |
 | `REDIRECT_HTTPS` | `true` → redirige `http://` a `https://` cuando el proxy avisa que llegó por http. |
 | `DB_PATH`, `PORT` | Ubicación de la base SQLite (montá un volumen) y puerto. |
+| `ART_DIR` | Carpeta de las ilustraciones que sube el DM. Por defecto `art/` junto a la base (por eso queda dentro del mismo volumen). |
 
 Dos formas de desplegar:
 1. **Plataforma con HTTPS propio** (Fly.io, Railway, Render…): dejá los valores por defecto de la imagen (`COOKIE_SECURE=true`, `TRUSTED_PROXY_HOPS=1`, `REDIRECT_HTTPS=true`) y montá un volumen en `/data`.

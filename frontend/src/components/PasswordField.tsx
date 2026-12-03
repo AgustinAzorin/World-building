@@ -7,13 +7,14 @@ interface Props {
   autoFocus?: boolean
   autoComplete: string
   describedBy?: string
-  forceShow?: boolean
+  /** Sin botón Mostrar/Ocultar: el campo siempre es type=password (así el navegador lo reconoce para guardarlo). */
+  noToggle?: boolean
 }
 
-export function PasswordField({ label, value, onChange, autoFocus, autoComplete, describedBy, forceShow }: Props) {
+export function PasswordField({ label, value, onChange, autoFocus, autoComplete, describedBy, noToggle }: Props) {
   const id = useId()
   const [show, setShow] = useState(false)
-  const visible = show || !!forceShow
+  const visible = show && !noToggle
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm text-parchment-dim">{label}</label>
@@ -30,14 +31,16 @@ export function PasswordField({ label, value, onChange, autoFocus, autoComplete,
           autoCapitalize="none"
           className="min-w-0 flex-1 bg-transparent px-3 py-3 text-lg outline-none"
         />
-        <button
-          type="button"
-          onClick={() => setShow((s) => !s)}
-          aria-pressed={visible}
-          className="px-3 text-sm text-parchment-dim hover:text-ember"
-        >
-          {visible ? 'Ocultar' : 'Mostrar'}
-        </button>
+        {!noToggle && (
+          <button
+            type="button"
+            onClick={() => setShow((s) => !s)}
+            aria-pressed={visible}
+            className="px-3 text-sm text-parchment-dim hover:text-ember"
+          >
+            {visible ? 'Ocultar' : 'Mostrar'}
+          </button>
+        )}
       </div>
     </div>
   )

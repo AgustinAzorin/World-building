@@ -1,10 +1,72 @@
 import { useEffect } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
-import { api } from '../lib/api'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, type CharacterOut } from '../lib/api'
 import { ME_KEY, useMe } from '../lib/useMe'
-import { Sigil } from '../components/Sigil'
+import { useRules } from '../lib/rules'
+import { ArtImage } from '../components/ArtImage'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
+import { Shell } from './Shell'
+
+function CharacterCard({ ch, showOwner }: { ch: CharacterOut; showOwner?: boolean }) {
+  const s = ch.sheet
+  return (
+    <li>
+      <Link to={`/personajes/${ch.id}`} className="flex h-full overflow-hidden rounded-xl border border-parchment/15 bg-ink-2 transition hover:border-ember">
+        <ArtImage kind="race" refId={ch.choices.raceId} name={s.race || '?'} className="h-auto w-24 shrink-0" />
+        <span className="block min-w-0 p-3">
+          <span className="block truncate font-display text-lg font-semibold">{s.name}</span>
+          <span className="block text-sm text-parchment-dim">{s.race} · {s.class}</span>
+          <span className="mt-1 block text-sm"><strong>CA</strong> {s.ac} · <strong>PG</strong> {s.hp}{showOwner && <span className="text-parchment-dim"> · {ch.owner}</span>}</span>
+        </span>
+      </Link>
+    </li>
+  )
+}
+
+function PlayerHome() {
+  useRules() // precarga reglas y glosario
+  const q = useQuery({ queryKey: ['characters'], queryFn: api.characters })
+  const list = q.data ?? []
+  return (
+    <section className="mx-auto max-w-4xl px-4 py-8">
+      <h1 className="rise font-display text-3xl font-extrabold">Tus personajes</h1>
+      {q.isSuccess && list.length === 0 && (
+        <p className="mt-3 text-lg text-parchment-dim">Todavía no tenés ninguno. Te acompañamos paso a paso para crear el primero.</p>
+      )}
+      <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+        {list.map((ch) => <CharacterCard key={ch.id} ch={ch} />)}
+        <li>
+          <Link to="/personajes/nuevo" className="grid h-full min-h-[96px] place-items-center rounded-xl border-2 border-dashed border-ember/50 p-4 text-center font-display text-lg text-ember hover:bg-ember/10">
+            + Crear personaje
+          </Link>
+        </li>
+      </ul>
+    </section>
+  )
+}
+
+function DmHome() {
+  useRules()
+  const q = useQuery({ queryKey: ['characters', 'all'], queryFn: api.allCharacters })
+  const groups = new Map<string, CharacterOut[]>()
+  for (const ch of q.data ?? []) groups.set(ch.owner, [...(groups.get(ch.owner) ?? []), ch])
+  return (
+    <section className="mx-auto max-w-4xl px-4 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="rise font-display text-3xl font-extrabold">La mesa</h1>
+        <Link to="/dm/ilustraciones" className="rounded-lg border border-ember/60 px-4 py-2 font-semibold text-ember hover:bg-ember/10">🖼 Ilustraciones</Link>
+      </div>
+      {q.isSuccess && groups.size === 0 && <p className="mt-3 text-lg text-parchment-dim">Todavía nadie creó un personaje. Cuando lo hagan, los vas a ver acá.</p>}
+      {[...groups].map(([owner, chars]) => (
+        <div key={owner} className="mt-6">
+          <h2 className="mb-2 font-display text-lg text-parchment-dim">{owner}</h2>
+          <ul className="grid gap-3 sm:grid-cols-2">{chars.map((ch) => <CharacterCard key={ch.id} ch={ch} />)}</ul>
+        </div>
+      ))}
+    </section>
+  )
+}
 
 export function Home() {
   const navigate = useNavigate()
@@ -14,12 +76,6 @@ export function Home() {
   useEffect(() => {
     if (me.data === null) navigate('/', { replace: true })
   }, [me.data, navigate])
-
-  async function logout() {
-    await api.logout().catch(() => {})
-    qc.setQueryData(ME_KEY, null)
-    navigate('/')
-  }
 
   const p = me.data
   if (!p) return <main className="tavern-bg min-h-screen" />
@@ -36,24 +92,8 @@ export function Home() {
   }
 
   return (
-    <main className="tavern-bg min-h-screen">
-      <header className="relative z-[1] flex items-center justify-between border-b border-parchment/10 px-5 py-3">
-        <div className="flex items-center gap-3">
-          <Sigil sigil={p.sigil} color={p.color} size={40} dm={p.role === 'dm'} />
-          <span className="font-display text-lg">{p.name}</span>
-        </div>
-        <button onClick={logout} className="rounded-lg border border-parchment/25 px-3 py-1.5 text-parchment-dim hover:border-ember hover:text-ember">
-          Cambiar de perfil
-        </button>
-      </header>
-      <section className="relative z-[1] mx-auto max-w-3xl px-5 py-20 text-center">
-        <h1 className="rise font-display text-4xl font-extrabold">
-          {p.role === 'dm' ? 'Bienvenido, Narrador' : `Bienvenido, ${p.name}`}
-        </h1>
-        <p className="rise mt-4 text-lg text-parchment-dim" style={{ animationDelay: '.1s' }}>
-          {p.role === 'dm' ? 'Pronto vas a ver a todos los personajes de tu mesa acá.' : 'Pronto vas a poder crear y cuidar a tu personaje acá.'}
-        </p>
-      </section>
-    </main>
+    <Shell>
+      {p.role === 'dm' ? <DmHome /> : <PlayerHome />}
+    </Shell>
   )
 }

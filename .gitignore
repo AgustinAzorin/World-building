@@ -3,7 +3,7 @@ frontend/dist/
 backend/internal/web/dist/*
 !backend/internal/web/dist/.gitkeep
 backend/data/
-data/
+/data/
 *.db
 *.db-shm
 *.db-wal

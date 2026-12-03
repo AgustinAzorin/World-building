@@ -55,6 +55,7 @@ func main() {
 		CookieSecure:     env("COOKIE_SECURE", "false") == "true" || domain != "",
 		TrustedProxyHops: hops,
 		RedirectHTTPS:    env("REDIRECT_HTTPS", "false") == "true",
+		ArtDir:           env("ART_DIR", filepath.Join(filepath.Dir(dbPath), "art")),
 	}
 	if domain != "" {
 		cfg.TrustedProxyHops, cfg.RedirectHTTPS = 0, false // nadie delante: no confiar en X-Forwarded-*

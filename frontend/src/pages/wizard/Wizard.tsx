@@ -1,0 +1,214 @@
+import { useEffect, useMemo, useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, ApiError, type Choices, type Problem, type Ruleset, type Sheet } from '../../lib/api'
+import { emptyChoices, signed } from '../../lib/rules'
+import { SheetView } from '../../components/SheetView'
+import { ABILITIES } from '../../lib/api'
+import {
+  AbilitiesStep, BackgroundStep, ClassStep, EquipmentStep, NameStep, RaceStep, SkillsStep, type StepProps,
+} from './steps'
+import { normalize } from './helpers'
+
+const STEPS = [
+  { id: 'name', label: 'Nombre' },
+  { id: 'race', label: 'Raza' },
+  { id: 'class', label: 'Clase' },
+  { id: 'abilities', label: 'Atributos' },
+  { id: 'background', label: 'Trasfondo' },
+  { id: 'skills', label: 'Competencias' },
+  { id: 'equipment', label: 'Equipo' },
+  { id: 'review', label: 'Revisión' },
+] as const
+
+interface Draft { c: Choices; step: number; pool: number[] }
+
+export function loadDraft(key: string): Draft | null {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return null
+    const d = JSON.parse(raw) as Draft
+    return { c: { ...emptyChoices(), ...d.c }, step: Math.min(Math.max(d.step | 0, 0), STEPS.length - 1), pool: d.pool ?? [] }
+  } catch {
+    return null
+  }
+}
+
+function MiniSheet({ sheet }: { sheet?: Sheet }) {
+  if (!sheet) return null
+  return (
+    <div className="rounded-xl border border-parchment/15 bg-ink-2 p-3">
+      <p className="font-display text-lg font-semibold">{sheet.name || 'Tu personaje'}</p>
+      <p className="text-sm text-parchment-dim">{[sheet.race, sheet.class, sheet.background].filter(Boolean).join(' · ') || 'Sin elegir todavía'}</p>
+      <div className="mt-2 grid grid-cols-6 gap-1 text-center">
+        {ABILITIES.map((a) => (
+          <div key={a.key} className="rounded bg-ink px-0.5 py-1">
+            <div className="text-[10px] text-parchment-dim">{a.short}</div>
+            <div className="font-semibold leading-tight">{signed(sheet.abilities[a.key].mod)}</div>
+            <div className="text-[11px] text-parchment-dim">{sheet.abilities[a.key].total}</div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex justify-around text-center">
+        <div><div className="text-[10px] uppercase text-parchment-dim">CA</div><div className="font-display text-xl">{sheet.ac}</div></div>
+        <div><div className="text-[10px] uppercase text-parchment-dim">PG</div><div className="font-display text-xl">{sheet.hp || '—'}</div></div>
+        <div><div className="text-[10px] uppercase text-parchment-dim">Vel.</div><div className="font-display text-xl">{sheet.speed || '—'}</div></div>
+      </div>
+    </div>
+  )
+}
+
+interface Props {
+  rules: Ruleset
+  initial: Draft
+  /** Si hay id, se edita ese personaje; si no, se crea uno nuevo. */
+  characterId?: number
+  draftKey?: string
+}
+
+export function Wizard({ rules, initial, characterId, draftKey }: Props) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [c, setC] = useState(initial.c)
+  const [step, setStep] = useState(initial.step)
+  const [pool, setPool] = useState(initial.pool)
+  const [debounced, setDebounced] = useState(c)
+  const [error, setError] = useState('')
+
+  // El borrador se guarda solo: si se cierra la pestaña no se pierde nada.
+  useEffect(() => {
+    if (draftKey) localStorage.setItem(draftKey, JSON.stringify({ c, step, pool } satisfies Draft))
+  }, [c, step, pool, draftKey])
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(c), 250)
+    return () => clearTimeout(t)
+  }, [c])
+
+  const preview = useQuery({
+    queryKey: ['preview', debounced],
+    queryFn: () => api.previewCharacter(debounced),
+    placeholderData: keepPreviousData,
+  })
+  const settled = debounced === c && !preview.isFetching
+  const problems: Problem[] = preview.data?.problems ?? []
+
+  const set = (patch: Partial<StepProps['c']>) => setC((prev) => normalize(rules, { ...prev, ...patch }))
+
+  // Primer paso con problemas: no se puede saltar más allá.
+  const stepIndex = (id: string) => STEPS.findIndex((s) => s.id === id)
+  const blockedAt = useMemo(() => {
+    const idx = problems.map((p) => stepIndex(p.step)).filter((i) => i >= 0)
+    return idx.length ? Math.min(...idx) : STEPS.length - 1
+  }, [problems])
+  const stepProblems = problems.filter((p) => p.step === STEPS[step]!.id)
+  const canNext = settled && stepProblems.length === 0
+  const isReview = step === STEPS.length - 1
+
+  const save = useMutation({
+    mutationFn: () => (characterId ? api.updateCharacter(characterId, c) : api.createCharacter(c)),
+    onSuccess: (ch) => {
+      if (draftKey) localStorage.removeItem(draftKey)
+      qc.invalidateQueries({ queryKey: ['characters'] })
+      qc.invalidateQueries({ queryKey: ['character', ch.id] })
+      navigate(`/personajes/${ch.id}`, { replace: true })
+    },
+    onError: (e) => setError(e instanceof ApiError ? e.message : 'No se pudo guardar'),
+  })
+
+  const common: StepProps = { rules, c, set }
+  const stepNode = [
+    <NameStep key="name" {...common} />,
+    <RaceStep key="race" {...common} />,
+    <ClassStep key="class" {...common} />,
+    <AbilitiesStep key="abilities" {...common} pool={pool} setPool={setPool} />,
+    <BackgroundStep key="background" {...common} />,
+    <SkillsStep key="skills" {...common} />,
+    <EquipmentStep key="equipment" {...common} />,
+    <ReviewStep key="review" sheet={preview.data?.sheet} problems={problems} goTo={setStep} />,
+  ][step]
+
+  function go(i: number) {
+    window.scrollTo({ top: 0 })
+    setStep(i)
+  }
+
+  return (
+    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-5 lg:grid-cols-[1fr_300px]">
+      <div className="min-w-0">
+        <nav aria-label="Pasos" className="mb-5">
+          <ol className="flex gap-1 overflow-x-auto pb-1">
+            {STEPS.map((s, i) => {
+              const reachable = i <= blockedAt && settled
+              return (
+                <li key={s.id} className="flex-1">
+                  <button type="button" disabled={!reachable && i !== step} onClick={() => go(i)}
+                    aria-current={i === step ? 'step' : undefined}
+                    className={`w-full whitespace-nowrap rounded-lg border px-2 py-1.5 text-xs font-semibold sm:text-sm ${
+                      i === step ? 'border-ember bg-ember text-ink' : reachable ? 'border-parchment/30 hover:border-ember' : 'border-parchment/10 text-parchment-dim opacity-60'}`}>
+                    <span className="mr-1 opacity-70">{i + 1}.</span>{s.label}
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
+
+        <div className="lg:hidden mb-4"><MiniSheet sheet={preview.data?.sheet} /></div>
+
+        <h1 className="mb-3 font-display text-2xl font-extrabold">{STEPS[step]!.label === 'Revisión' ? 'Revisá tu personaje' : `Paso ${step + 1}: ${STEPS[step]!.label}`}</h1>
+        {stepNode}
+
+        {stepProblems.length > 0 && !isReview && (
+          <ul className="mt-4 space-y-1 text-sm text-parchment-dim" aria-live="polite">
+            <li className="font-semibold">Para seguir te falta:</li>
+            {stepProblems.map((p, i) => <li key={i}>• {p.msg}</li>)}
+          </ul>
+        )}
+
+        <div className="mt-6 flex items-center justify-between gap-3 border-t border-parchment/10 pt-4">
+          {step > 0 ? (
+            <button type="button" onClick={() => go(step - 1)} className="rounded-lg border border-parchment/30 px-4 py-2 hover:border-ember">← Atrás</button>
+          ) : <Link to="/home" className="rounded-lg border border-parchment/30 px-4 py-2 hover:border-ember">Cancelar</Link>}
+          {!isReview ? (
+            <button type="button" disabled={!canNext} onClick={() => go(step + 1)}
+              className="rounded-lg bg-ember px-5 py-2 font-bold text-ink hover:bg-ember-hot disabled:opacity-40">Siguiente →</button>
+          ) : (
+            <button type="button" disabled={problems.length > 0 || !settled || save.isPending} onClick={() => { setError(''); save.mutate() }}
+              className="rounded-lg bg-ember px-5 py-2 font-bold text-ink hover:bg-ember-hot disabled:opacity-40">
+              {save.isPending ? 'Guardando…' : characterId ? 'Guardar cambios' : 'Crear personaje'}
+            </button>
+          )}
+        </div>
+        {error && <p role="alert" className="mt-3 text-blood">{error}</p>}
+      </div>
+
+      <aside className="hidden lg:block">
+        <div className="sticky top-4 space-y-3">
+          <p className="font-display text-sm uppercase tracking-widest text-parchment-dim">Tu hoja hasta ahora</p>
+          <MiniSheet sheet={preview.data?.sheet} />
+        </div>
+      </aside>
+    </div>
+  )
+}
+
+function ReviewStep({ sheet, problems, goTo }: { sheet?: Sheet; problems: Problem[]; goTo: (i: number) => void }) {
+  return (
+    <div>
+      {problems.length > 0 && (
+        <div className="mb-4 rounded-lg border border-blood/60 bg-blood/10 p-3">
+          <p className="font-semibold">Todavía falta resolver:</p>
+          <ul className="mt-1 space-y-1 text-sm">
+            {problems.map((p, i) => (
+              <li key={i}>
+                • {p.msg}{' '}
+                <button type="button" className="underline" onClick={() => goTo(STEPS.findIndex((s) => s.id === p.step))}>Ir al paso</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {sheet && <SheetView sheet={sheet} />}
+    </div>
+  )
+}

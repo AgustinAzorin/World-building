@@ -1,0 +1,145 @@
+import { ABILITIES, type AbilityKey, type Sheet } from '../lib/api'
+import { signed } from '../lib/rules'
+import { RichText, Term } from './glossary/Glossary'
+import { Panel } from './ui'
+
+export const ABILITY_TERM: Record<AbilityKey, string> = {
+  str: 'fuerza', dex: 'destreza', con: 'constitucion', int: 'inteligencia', wis: 'sabiduria', cha: 'carisma',
+}
+
+function Stat({ label, value, sub }: { label: React.ReactNode; value: React.ReactNode; sub?: string }) {
+  return (
+    <div className="rounded-xl border border-parchment/15 bg-ink-2 px-3 py-2 text-center">
+      <div className="text-xs uppercase tracking-wider text-parchment-dim">{label}</div>
+      <div className="font-display text-3xl font-semibold">{value}</div>
+      {sub && <div className="text-xs text-parchment-dim">{sub}</div>}
+    </div>
+  )
+}
+
+/** Parte 1 de la hoja: lo que influye directamente en la aventura. */
+export function SheetView({ sheet }: { sheet: Sheet }) {
+  const hasAttacks = sheet.attacks.length > 0
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="font-display text-3xl font-extrabold">{sheet.name || 'Sin nombre'}</h2>
+        <p className="text-parchment-dim">
+          {[sheet.race, sheet.class, sheet.background].filter(Boolean).join(' · ') || 'Todavía sin elegir'} · Nivel {sheet.level}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {ABILITIES.map((a) => {
+          const v = sheet.abilities[a.key]
+          return (
+            <div key={a.key} className="rounded-xl border border-parchment/15 bg-ink-2 px-2 py-2 text-center">
+              <div className="text-xs uppercase tracking-wider text-parchment-dim"><Term id={ABILITY_TERM[a.key]}>{a.name}</Term></div>
+              <div className="font-display text-3xl font-semibold">{signed(v.mod)}</div>
+              <div className="mx-auto mt-0.5 w-fit rounded-full border border-parchment/25 px-2 text-sm">{v.total}</div>
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat label={<Term id="ca">Clase de Armadura</Term>} value={sheet.ac} sub={sheet.acNote} />
+        <Stat label={<Term id="pg">Puntos de golpe</Term>} value={sheet.hp} sub={`Dado de golpe ${sheet.hitDie}`} />
+        <Stat label={<Term id="velocidad">Velocidad</Term>} value={`${sheet.speed} pies`} />
+        <Stat label={<Term id="iniciativa">Iniciativa</Term>} value={signed(sheet.initiative)} />
+        <Stat label={<Term id="bonificador-competencia">Competencia</Term>} value={signed(sheet.profBonus)} />
+        <Stat label="Percepción pasiva" value={sheet.passivePerception} />
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Panel title={<Term id="salvacion">Tiradas de salvación</Term>}>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
+            {ABILITIES.map((a) => {
+              const s = sheet.saves[a.key]
+              return (
+                <li key={a.key} className="flex items-center gap-2">
+                  <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full border ${s.prof ? 'border-ember bg-ember' : 'border-parchment/40'}`} />
+                  <span className="w-8 font-semibold">{signed(s.bonus)}</span>
+                  <span className={s.prof ? '' : 'text-parchment-dim'}>{a.name}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </Panel>
+        <Panel title={<Term id="habilidad">Habilidades</Term>}>
+          <ul className="grid grid-cols-1 gap-y-0.5 sm:grid-cols-2 sm:gap-x-4">
+            {sheet.skills.map((s) => (
+              <li key={s.id} className="flex items-center gap-2 text-sm">
+                <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full border ${s.prof ? 'border-ember bg-ember' : 'border-parchment/40'}`} />
+                <span className="w-8 font-semibold">{signed(s.bonus)}</span>
+                <span className={s.prof ? '' : 'text-parchment-dim'}>
+                  {s.name}{s.expertise && <span className="ml-1 text-xs text-ember-hot">(pericia)</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+
+      {hasAttacks && (
+        <Panel title="Ataques y armas">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px] text-left text-sm">
+              <thead className="text-xs uppercase text-parchment-dim">
+                <tr><th className="py-1 pr-2">Arma</th><th className="pr-2">Ataque</th><th className="pr-2">Daño</th><th>Propiedades</th></tr>
+              </thead>
+              <tbody>
+                {sheet.attacks.map((a) => (
+                  <tr key={a.name} className="border-t border-parchment/10 align-top">
+                    <td className="py-1.5 pr-2 font-semibold">{a.name}</td>
+                    <td className="pr-2">{signed(a.bonus)}{!a.prof && <span className="ml-1 text-xs text-blood">(sin competencia)</span>}</td>
+                    <td className="pr-2">{a.damage}</td>
+                    <td className="text-parchment-dim"><RichText text={a.props.join(', ') || '—'} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+
+      <Panel title="Rasgos y capacidades">
+        <ul className="space-y-2">
+          {sheet.features.map((f, i) => (
+            <li key={i}>
+              <span className="font-semibold">{f.name}. </span>
+              <span className="text-parchment-dim"><RichText text={f.desc} /></span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Panel title="Competencias e idiomas">
+          <dl className="space-y-1 text-sm">
+            {[['Armaduras', sheet.armorProf], ['Armas', sheet.weaponProf], ['Herramientas', sheet.toolProf], ['Idiomas', sheet.languages]].map(([k, v]) =>
+              v ? (
+                <div key={k}><dt className="inline font-semibold">{k}: </dt><dd className="inline text-parchment-dim"><RichText text={v} /></dd></div>
+              ) : null,
+            )}
+          </dl>
+        </Panel>
+        <Panel title="Equipo">
+          <ul className="space-y-0.5 text-sm">
+            {sheet.items.map((i) => (
+              <li key={i.id}>
+                {i.qty > 1 && <span className="font-semibold">{i.qty} × </span>}{i.name}
+                {i.desc && <span className="text-parchment-dim"> — {i.desc}</span>}
+              </li>
+            ))}
+          </ul>
+          {(sheet.backgroundGear || sheet.gold > 0) && (
+            <p className="mt-2 border-t border-parchment/10 pt-2 text-sm text-parchment-dim">
+              Del trasfondo: {sheet.backgroundGear}{sheet.gold > 0 && <> · <strong className="text-parchment">{sheet.gold} po</strong> en la bolsa</>}
+            </p>
+          )}
+        </Panel>
+      </div>
+    </div>
+  )
+}
