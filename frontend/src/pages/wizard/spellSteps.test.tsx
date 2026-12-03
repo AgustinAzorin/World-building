@@ -55,6 +55,18 @@ describe('paso de hechizos', () => {
     expect(state().cantrips).toEqual(['fire-bolt'])
   })
 
+  it('pasar el mouse o enfocar un hechizo muestra su descripción sin hacer clic', async () => {
+    const user = userEvent.setup()
+    render(<Harness classId="mago" />)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await user.hover(screen.getByRole('checkbox', { name: /Rayo de fuego/ }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Efecto de Rayo de fuego.')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await user.tab() // el foco del teclado también lo abre
+    expect(state().cantrips).toEqual([])
+  })
+
   it('el mago prepara solo hechizos de su libro, y quitar uno del libro lo quita de los preparados', async () => {
     const user = userEvent.setup()
     // Int 14 → +2: prepara 3.

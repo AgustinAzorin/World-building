@@ -1,7 +1,7 @@
 import { ABILITIES, type AbilityKey, type Bio, type Sheet, type SpellcastingOut, type SpellOut } from '../lib/api'
 import { modStyle, signed } from '../lib/rules'
 import { RichText, Term } from './glossary/Glossary'
-import { SpellDetails, SpellMeta } from './SpellView'
+import { SpellHover } from './SpellView'
 import { Chip, Panel } from './ui'
 
 export const ABILITY_TERM: Record<AbilityKey, string> = {
@@ -30,15 +30,14 @@ function Text({ label, value }: { label: string; value: string }) {
 
 function SpellRow({ s }: { s: SpellOut }) {
   return (
-    <li className="rounded-lg border border-parchment/10 bg-ink px-3 py-2">
-      <details>
-        <summary className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1">
+    <li>
+      <SpellHover s={s} className="rounded-lg border border-parchment/10 bg-ink">
+        <button type="button" className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-left">
           <span className="font-semibold">{s.name}</span>
           {s.level === 1 && (s.prepared ? <Chip tone="good">{s.always ? 'Siempre preparado' : 'Preparado'}</Chip> : <Chip>En el libro</Chip>)}
           {s.source && <span className="text-xs text-parchment-dim">({s.source})</span>}
-        </summary>
-        <div className="mt-2 space-y-1.5"><SpellMeta s={s} /><SpellDetails s={s} /></div>
-      </details>
+        </button>
+      </SpellHover>
     </li>
   )
 }

@@ -37,24 +37,23 @@ export const useGlossary = () => useContext(GlossaryContext)
 
 const POPUP_W = 320
 
-function Popup({ entry, anchor, id, onEnter, onLeave, onClose }: {
-  entry: GlossaryEntry; anchor: HTMLElement; id: string
-  onEnter: () => void; onLeave: () => void; onClose: () => void
+/** Globo flotante junto a un elemento: debajo si entra, si no arriba, siempre dentro de la pantalla. */
+function Popup({ anchor, id, width = POPUP_W, layoutKey, onEnter, onLeave, children }: {
+  anchor: HTMLElement; id: string; width?: number; layoutKey?: unknown
+  onEnter: () => void; onLeave: () => void; children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
-  const [more, setMore] = useState(false)
+  const w = Math.min(width, window.innerWidth - 16)
 
-  // Posición: debajo del término; si no entra, arriba. Siempre dentro de la pantalla.
   useLayoutEffect(() => {
     const r = anchor.getBoundingClientRect()
     const h = ref.current?.offsetHeight ?? 120
-    const w = Math.min(POPUP_W, window.innerWidth - 16)
     const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8))
     const below = r.bottom + 8
     const top = below + h > window.innerHeight - 8 && r.top - h - 8 > 8 ? r.top - h - 8 : below
     setPos({ left, top: Math.max(8, top) })
-  }, [anchor, more])
+  }, [anchor, layoutKey, w])
 
   return createPortal(
     <div
@@ -63,9 +62,19 @@ function Popup({ entry, anchor, id, onEnter, onLeave, onClose }: {
       role="tooltip"
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
-      style={{ position: 'fixed', left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: Math.min(POPUP_W, window.innerWidth - 16) }}
+      style={{ position: 'fixed', left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: w }}
       className="z-[100] rounded-xl border border-ember/50 bg-ink-2 p-3.5 text-left shadow-[0_12px_40px_rgba(0,0,0,.7)]"
     >
+      {children}
+    </div>,
+    document.body,
+  )
+}
+
+function TermPopup({ entry, onClose }: { entry: GlossaryEntry; onClose: () => void }) {
+  const [more, setMore] = useState(false)
+  return (
+    <>
       <p className="font-display text-sm font-semibold tracking-wide text-ember-hot">{entry.term}</p>
       <p className="mt-1 text-[15px] leading-snug text-parchment">{entry.short}</p>
       {more && <p className="mt-2 border-t border-parchment/15 pt-2 text-sm leading-snug text-parchment-dim">{entry.long}</p>}
@@ -77,32 +86,22 @@ function Popup({ entry, anchor, id, onEnter, onLeave, onClose }: {
         ) : <span />}
         <button type="button" onClick={onClose} className="rounded px-1 hover:text-parchment" aria-label="Cerrar descripción">Cerrar</button>
       </div>
-    </div>,
-    document.body,
+    </>
   )
 }
 
-/** Palabra del vocabulario del juego: resaltada, con una descripción emergente (estilo Paradox). */
-export function Term({ id, children }: { id: string; children?: ReactNode }) {
-  const { byId } = useGlossary()
-  const entry = byId.get(id)
-  return <TermView entry={entry}>{children ?? entry?.term}</TermView>
-}
-
-function TermView({ entry, children }: { entry?: GlossaryEntry; children: ReactNode }) {
+/** Abre/cierra un globo al pasar el mouse, enfocar o tocar; Esc o tocar fuera lo cierra. */
+function usePopover<T extends HTMLElement>() {
   const [open, setOpen] = useState(false)
-  const anchorRef = useRef<HTMLButtonElement>(null)
+  const anchorRef = useRef<T>(null)
   const timer = useRef<number | undefined>(undefined)
   const popId = useId()
-
   const show = useCallback(() => { window.clearTimeout(timer.current); setOpen(true) }, [])
   const hideSoon = useCallback(() => {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setOpen(false), 160)
   }, [])
   useEffect(() => () => window.clearTimeout(timer.current), [])
-
-  // Esc cierra; tocar fuera también (en el celular no hay hover).
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
@@ -121,26 +120,51 @@ function TermView({ entry, children }: { entry?: GlossaryEntry; children: ReactN
       window.removeEventListener('scroll', onScroll, true)
     }
   }, [open, popId])
+  const triggers = {
+    onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType !== 'touch') show() },
+    onPointerLeave: hideSoon,
+    onFocus: show,
+    onBlur: hideSoon,
+  }
+  return { open, setOpen, anchorRef, popId, show, hideSoon, triggers }
+}
 
+/**
+ * Envuelve cualquier elemento (por ejemplo la tarjeta de un hechizo) para mostrar un globo con `content`
+ * al pasar el mouse o enfocarlo con el teclado, sin tener que hacer clic en nada.
+ */
+export function HoverPopover({ content, children, width = 380, className }: { content: ReactNode; children: ReactNode; width?: number; className?: string }) {
+  const p = usePopover<HTMLDivElement>()
+  return (
+    <div ref={p.anchorRef} className={className} aria-describedby={p.open ? p.popId : undefined} {...p.triggers}>
+      {children}
+      {p.open && p.anchorRef.current && (
+        <Popup anchor={p.anchorRef.current} id={p.popId} width={width} onEnter={p.show} onLeave={p.hideSoon}>{content}</Popup>
+      )}
+    </div>
+  )
+}
+
+/** Palabra del vocabulario del juego: resaltada, con una descripción emergente (estilo Paradox). */
+export function Term({ id, children }: { id: string; children?: ReactNode }) {
+  const { byId } = useGlossary()
+  const entry = byId.get(id)
+  return <TermView entry={entry}>{children ?? entry?.term}</TermView>
+}
+
+function TermView({ entry, children }: { entry?: GlossaryEntry; children: ReactNode }) {
+  const p = usePopover<HTMLButtonElement>()
   if (!entry) return <>{children}</>
   return (
     <>
-      <button
-        ref={anchorRef}
-        type="button"
-        className="term"
-        aria-expanded={open}
-        aria-describedby={open ? popId : undefined}
-        onPointerEnter={(e) => { if (e.pointerType !== "touch") show() }}
-        onPointerLeave={hideSoon}
-        onFocus={show}
-        onBlur={hideSoon}
-        onClick={show}
-      >
+      <button ref={p.anchorRef} type="button" className="term" aria-expanded={p.open}
+        aria-describedby={p.open ? p.popId : undefined} {...p.triggers} onClick={p.show}>
         {children}
       </button>
-      {open && anchorRef.current && (
-        <Popup entry={entry} anchor={anchorRef.current} id={popId} onEnter={show} onLeave={hideSoon} onClose={() => setOpen(false)} />
+      {p.open && p.anchorRef.current && (
+        <Popup anchor={p.anchorRef.current} id={p.popId} onEnter={p.show} onLeave={p.hideSoon}>
+          <TermPopup entry={entry} onClose={() => p.setOpen(false)} />
+        </Popup>
       )}
     </>
   )

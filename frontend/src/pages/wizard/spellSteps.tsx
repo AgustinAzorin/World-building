@@ -1,9 +1,8 @@
-import { useState } from 'react'
 import type { Spell } from '../../lib/api'
 import { signed } from '../../lib/rules'
 import { Term } from '../../components/glossary/Glossary'
 import { Panel } from '../../components/ui'
-import { SpellDetails, SpellMeta } from '../../components/SpellView'
+import { SpellHover, SpellMeta } from '../../components/SpellView'
 import { abilityMod, abilityName, abilityTotal, raceCantripPool, spellCounts, spellPool } from './helpers'
 import type { StepProps } from './steps'
 
@@ -12,26 +11,21 @@ const Intro = ({ children }: { children: React.ReactNode }) => (
 )
 
 function SpellCard({ s, selected, disabled, onToggle, kind }: { s: Spell; selected: boolean; disabled: boolean; onToggle: () => void; kind: 'checkbox' | 'radio' }) {
-  const [open, setOpen] = useState(false)
   return (
-    <li className={`rounded-xl border-2 transition ${selected ? 'border-ember bg-ink-3' : 'border-parchment/15 bg-ink-2'} ${disabled && !selected ? 'opacity-50' : ''}`}>
-      <button type="button" role={kind} aria-checked={selected} disabled={disabled && !selected} onClick={onToggle}
-        className="flex w-full items-start gap-3 p-3 text-left">
-        <span aria-hidden="true"
-          className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center border-2 text-xs font-bold ${kind === 'radio' ? 'rounded-full' : 'rounded-md'} ${selected ? 'border-ember bg-ember text-ink' : 'border-parchment/40'}`}>
-          {selected ? '✓' : ''}
-        </span>
-        <span className="min-w-0">
-          <span className="block font-semibold">{s.name}</span>
-          <SpellMeta s={s} />
-        </span>
-      </button>
-      <div className="px-3 pb-2">
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="text-sm text-ember-hot underline">
-          {open ? 'Ocultar detalles' : 'Ver detalles'}
+    <li>
+      <SpellHover s={s} className={`rounded-xl border-2 transition ${selected ? 'border-ember bg-ink-3' : 'border-parchment/15 bg-ink-2'} ${disabled && !selected ? 'opacity-50' : ''}`}>
+        <button type="button" role={kind} aria-checked={selected} disabled={disabled && !selected} onClick={onToggle}
+          className="flex w-full items-start gap-3 p-3 text-left">
+          <span aria-hidden="true"
+            className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center border-2 text-xs font-bold ${kind === 'radio' ? 'rounded-full' : 'rounded-md'} ${selected ? 'border-ember bg-ember text-ink' : 'border-parchment/40'}`}>
+            {selected ? '✓' : ''}
+          </span>
+          <span className="min-w-0">
+            <span className="block font-semibold">{s.name}</span>
+            <SpellMeta s={s} plain />
+          </span>
         </button>
-        {open && <div className="mt-2"><SpellDetails s={s} /></div>}
-      </div>
+      </SpellHover>
     </li>
   )
 }
