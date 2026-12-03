@@ -72,6 +72,22 @@ function Field({ label, value, onChange, max, placeholder, className = '' }: {
   )
 }
 
+/** Solo números: lo que no sea un dígito se descarta al escribir o pegar. */
+function NumField({ label, unit, value, onChange, max, placeholder }: {
+  label: string; unit: string; value: string; onChange: (v: string) => void; max: number; placeholder?: string
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-semibold">{label}</span>
+      <span className="flex items-center gap-2">
+        <input value={value} inputMode="numeric" pattern="[0-9]*" maxLength={max} placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, max))} className={inputCls} />
+        <span className="text-sm text-parchment-dim">{unit}</span>
+      </span>
+    </label>
+  )
+}
+
 function Area({ label, hint, value, onChange, max, rows = 3, children }: {
   label: string; hint?: string; value: string; onChange: (v: string) => void; max: number; rows?: number; children?: React.ReactNode
 }) {
@@ -148,9 +164,9 @@ export function LookStep({ rules, c, set, portraitSrc, onPortrait }: LookProps) 
 
       <Panel title="Aspecto">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Edad" value={s.age} max={20} onChange={(v) => up({ age: v })} placeholder="Ej.: 27 años" />
-          <Field label="Altura" value={s.height} max={20} onChange={(v) => up({ height: v })} placeholder="Ej.: 1,75 m" />
-          <Field label="Peso" value={s.weight} max={20} onChange={(v) => up({ weight: v })} placeholder="Ej.: 70 kg" />
+          <NumField label="Edad" unit="años" value={s.age} max={4} onChange={(v) => up({ age: v })} placeholder="27" />
+          <NumField label="Altura" unit="cm" value={s.height} max={4} onChange={(v) => up({ height: v })} placeholder="175" />
+          <NumField label="Peso" unit="kg" value={s.weight} max={4} onChange={(v) => up({ weight: v })} placeholder="70" />
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {tables.map((t) => (

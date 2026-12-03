@@ -147,6 +147,18 @@ func mod(score int) int {
 	return -((-d + 1) / 2)
 }
 
+func onlyDigits(s string, max int) bool {
+	if len(s) > max {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
@@ -452,6 +464,11 @@ func (rs *Ruleset) Compute(c Choices) (Sheet, []Problem) {
 		}
 	}
 	bio := c.Story
+	for _, f := range []bioField{{"look", "Edad", &bio.Age, 4}, {"look", "Altura", &bio.Height, 4}, {"look", "Peso", &bio.Weight, 4}} {
+		if *f.v != "" && !onlyDigits(*f.v, f.max) {
+			add(f.step, fmt.Sprintf("%s: poné solo números (máximo %d cifras)", f.name, f.max))
+		}
+	}
 	for _, f := range bioFields(&bio) {
 		if utf8.RuneCountInString(*f.v) > f.max {
 			add(f.step, fmt.Sprintf("%s: máximo %d caracteres", f.name, f.max))

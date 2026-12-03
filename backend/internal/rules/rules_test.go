@@ -182,6 +182,14 @@ func TestStoryValidation(t *testing.T) {
 	if _, probs := rs.Compute(c); !hasStep(probs, "story") {
 		t.Error("un alineamiento inexistente debería fallar")
 	}
+	c.Story = Bio{Age: "veinte"}
+	if _, probs := rs.Compute(c); !hasStep(probs, "look") {
+		t.Error("una edad con letras debería fallar")
+	}
+	c.Story = Bio{Age: "27", Height: "175", Weight: "70"}
+	if _, probs := rs.Compute(c); len(probs) != 0 {
+		t.Errorf("medidas numéricas deberían valer: %v", probs)
+	}
 	c.Story = Bio{Backstory: strings.Repeat("á", 3001)}
 	if _, probs := rs.Compute(c); !hasStep(probs, "story") {
 		t.Error("una historia de más de 3000 caracteres debería fallar")

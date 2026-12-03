@@ -29,7 +29,7 @@ function Text({ label, value }: { label: string; value: string }) {
 
 /** Apariencia, personalidad e historia: texto libre del jugador (React lo escapa; no se interpreta como HTML). */
 function BioPanels({ bio, alignment }: { bio: Bio; alignment?: string }) {
-  const look = [['Edad', bio.age], ['Altura', bio.height], ['Peso', bio.weight], ['Ojos', bio.eyes], ['Pelo', bio.hair], ['Piel', bio.skin], ['Complexión', bio.build]]
+  const look = [['Edad', bio.age && `${bio.age} años`], ['Altura', bio.height && `${bio.height} cm`], ['Peso', bio.weight && `${bio.weight} kg`], ['Ojos', bio.eyes], ['Pelo', bio.hair], ['Piel', bio.skin], ['Complexión', bio.build]]
     .filter(([, v]) => v?.trim())
   const hasLook = look.length > 0 || bio.features.trim()
   const hasPersonality = alignment || [bio.traits, bio.ideal, bio.bond, bio.flaw].some((v) => v.trim())
