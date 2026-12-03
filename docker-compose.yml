@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      # En local sobre http:// la cookie Secure no se guardaría: se desactiva acá.
+      COOKIE_SECURE: "false"
+      TRUSTED_PROXY_HOPS: "0"
+      REDIRECT_HTTPS: "false"
+    volumes:
+      - wb-data:/data
+volumes:
+  wb-data:

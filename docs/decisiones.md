@@ -1,0 +1,35 @@
+# Decisiones técnicas
+
+Registro de elecciones para revisarlas más adelante. Formato: decisión → motivo → alternativa descartada / cuándo reconsiderar.
+
+## Backend
+- **Go + `chi`** (router). Pedido del usuario: Go. `chi` es mínimo y compatible con `net/http`; no hace falta un framework completo. *Alternativa:* Gin/Echo — más cosas que no usamos.
+- **SQLite con `modernc.org/sqlite`** (driver puro Go). Son ~8 usuarios: una base en un archivo alcanza, hace backups triviales (copiar el `.db`) y no requiere un servicio extra. Al no usar CGO el binario compila en Windows/Linux/Docker sin toolchain C. *Reconsiderar:* si hay muchas escrituras concurrentes o varias instancias → PostgreSQL.
+- **Sin ORM, `database/sql` plano + migraciones SQL embebidas** (`internal/db/migrations`). El esquema es chico y claro; evitamos magia. *Reconsiderar:* cuando el modelo de personajes D&D crezca → `sqlc` (SQL tipado, sin ORM) antes que GORM.
+- **Sesiones por cookie opaca, no JWT.** Token aleatorio de 256 bits; en la DB solo se guarda su SHA-256. Permite revocar (logout; cambiar la contraseña cierra las otras sesiones). Duran 14 días y cada perfil tiene como máximo 5 sesiones simultáneas (las más viejas se cierran).
+- **Cookie endurecida:** `HttpOnly` + `SameSite=Strict` (las llamadas de la SPA son del mismo sitio, así que no molesta). En producción usa el prefijo **`__Host-`** (el navegador exige `Secure`, `Path=/` y sin `Domain`: no se puede pisar ni fijar desde un subdominio).
+- **bcrypt (cost 12)** para contraseñas, con tope de 4 verificaciones simultáneas: si hay saturación responde 503 en vez de agotar la CPU (mitiga DoS por login).
+- **Política de contraseñas:** mínimo 10 caracteres (máx. 72 por bcrypt); se rechazan las que contienen el nombre del perfil, palabras comunes, repetitivas o secuenciales. El frontend ofrece un **generador de contraseñas seguras** (16 caracteres, ~92 bits, `crypto.getRandomValues`) y el formulario incluye un campo de usuario oculto + `autocomplete="new-password"` para que el gestor de contraseñas del navegador (Google, etc.) ofrezca guardarla.
+- **Anti fuerza bruta persistente:** los contadores viven en SQLite (`login_attempts`), así que sobreviven a reinicios. Tres capas independientes con espera progresiva (×2 hasta un máximo): por **perfil+IP** (5 fallos gratis), por **IP** probando varios perfiles (20) y por **perfil** atacado desde muchas IPs (30). Los contadores se limpian solos tras 1 h sin actividad. Si la base falla, el límite *bloquea* (fail closed). Contrapartida conocida: un atacante persistente podría bloquear temporalmente un perfil (hasta 10 min); se acepta a cambio de frenar el robo de cuentas.
+- **IP del cliente confiable:** por defecto solo cuenta la dirección de la conexión y `X-Forwarded-For` se **ignora**. Con `TRUSTED_PROXY_HOPS=n` se toma la n-ésima IP desde la **derecha** (la que agregó nuestro propio proxy; las de la izquierda las puede inventar el cliente). Las IPv6 se agrupan por /64.
+- **HTTPS:** dos modos. (1) Detrás del proxy de la plataforma: cookie `Secure`, HSTS (1 año), CSP `upgrade-insecure-requests` y redirección http→https según `X-Forwarded-Proto` (solo si el proxy es de confianza). (2) `DOMAIN=…`: el servidor termina TLS con Let's Encrypt (`autocert`, TLS ≥ 1.2) y redirige el puerto 80. HSTS no se activa en desarrollo para no romper `localhost`.
+- **CSRF:** `SameSite=Strict` + los POST exigen `Content-Type: application/json`. Más cabeceras: CSP (`frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`), nosniff, COOP, Permissions-Policy.
+- **Contraseñas temporales:** el seed genera una aleatoria por perfil (impresa una sola vez) con `must_change_password`; el primer ingreso obliga a elegir una propia. Así nadie puede "adueñarse" de un perfil ajeno y el DM no ve contraseñas finales. `seed -reset <nombre>` regenera una.
+- **El listado de perfiles es público** (necesario para el estilo Netflix): expone solo nombre, rol, color y emblema; ni hashes ni el estado de la cuenta (test lo verifica).
+- **Un solo binario**: el frontend compilado se embebe con `go:embed` (`internal/web/dist`) y el servidor lo sirve (con fallback SPA). Simplifica el despliegue y evita CORS.
+
+## Frontend
+- **React + Vite + TypeScript estricto.** Vite = arranque y build rápidos; React por ecosistema. *Alternativas:* Svelte/Vue — válidas, elegí lo más común para facilitar ayuda futura.
+- **React Router + TanStack Query** (estado de servidor, caché de `/api/me` y perfiles).
+- **Tailwind CSS v4** con tokens de diseño en `index.css` (`@theme`).
+- **Vitest + Testing Library** para tests de UI.
+- **Fuentes autoalojadas** (`@fontsource`: Cinzel + Source Sans 3), sin CDNs: respeta la CSP y funciona offline.
+
+## Diseño
+- Identidad propia "taberna/grimorio": fondo oscuro con brasas y grano, acento ámbar, tipografía Cinzel. Cada perfil es un **escudo heráldico SVG** con emblema propio (corona, espada, hoja, luna, ola, llama, cuervo, estrella) y su color, en lugar de caritas. El DM va destacado arriba con borde dorado.
+- Mobile-first (los jugadores van a entrar desde el celular), foco visible, soporte de teclado y `prefers-reduced-motion`.
+
+## Pendiente / próximas iteraciones
+- Modelo de personaje D&D 5e (clase, raza, trasfondo, atributos, hechizos) con asistente guiado para novatos y un glosario del mundo propio.
+- Panel del DM: ver personajes de todos, resetear contraseñas desde la UI, alta/baja de perfiles.
+- Backups automáticos del `.db` y elección de hosting (Fly.io/Railway/VPS).

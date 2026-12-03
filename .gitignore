@@ -1,7 +1,12 @@
 node_modules/
-dist/
-*.tsbuildinfo
-.pnpm-store/
+frontend/dist/
+backend/internal/web/dist/*
+!backend/internal/web/dist/.gitkeep
+backend/data/
+data/
+*.db
+*.db-shm
+*.db-wal
 coverage/
 .env
 .env.*

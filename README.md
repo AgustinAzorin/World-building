@@ -1,45 +1,49 @@
-# World-building
+# Crónicas de la Mesa
 
-Plataforma privada de mesa virtual orientada a un DM: gestión de personajes, combate táctico por turnos y planificación narrativa mediante línea de tiempo de eventos y escenas.
+App web para que los jugadores de una campaña de D&D 5e (y el Dungeon Master) creen y mantengan sus personajes.
+**Estado actual:** selector de perfiles estilo "¿Quién mira?", login con contraseña por perfil y home vacía.
 
-Las bases arquitectónicas completas están en [`docs/arquitectura.md`](docs/arquitectura.md). Este monorepo implementa el esqueleto descripto ahí: un **monolito modular** con el dominio aislado de UI, base de datos y renderer.
-
-## Estructura
-
-```text
-apps/
-  web/           interfaz de presentación (futuro Next.js)
-  game-engine/   punto de entrada que ejecuta el motor sin navegador
-
-packages/
-  shared/        tipos base compartidos (Id, Result, errores de dominio)
-  domain/        entidades y reglas puras + contrato del motor determinista
-  character/     motor de personajes: casos de uso, agregado y contrato hacia el motor de combate
-  combat/        casos de uso del motor de combate
-  campaign/       casos de uso de campañas
-  scenes/        casos de uso de línea de tiempo y escenas
-  content/       registro declarativo de contenido (clases, hechizos, dotes, objetos)
-  persistence/   puertos de repositorio + adaptadores en memoria (Postgres a futuro)
-  renderer/      interfaces de renderizado 2D/3D desacopladas del dominio
-```
-
-Cada paquete de `packages/` es independiente: `domain` no depende de ningún otro paquete del repo, y ningún paquete de aplicación importa desde `renderer` ni desde `persistence` salvo a través de sus interfaces (puertos).
+- Backend: Go (`backend/`) · Frontend: TypeScript + React + Vite (`frontend/`)
+- Las decisiones técnicas están en [`docs/decisiones.md`](docs/decisiones.md).
 
 ## Desarrollo
 
-Requiere [pnpm](https://pnpm.io).
+Requisitos: Go 1.23+, Node 22+, pnpm.
 
-```bash
-pnpm install
-pnpm build      # tsc -b en todo el monorepo (project references)
-pnpm test       # vitest en todos los paquetes
+```powershell
+# 1. Crear perfiles (imprime las contraseñas temporales UNA vez)
+cd backend; go run ./cmd/seed
+
+# 2. API en :8080
+go run ./cmd/server
+
+# 3. Frontend en :5173 (proxy a la API) — en otra terminal
+cd frontend; pnpm install; pnpm dev
 ```
 
-## Principios
+Olvidó la contraseña alguien: `go run ./cmd/seed -reset Mate` genera una nueva temporal.
 
-1. **Domain-first**: el dominio no importa React, el motor 3D, ni acceso directo a la base de datos.
-2. **Motor determinista**: `GameState + Action -> Result + NewGameState`, reproducible y testeable.
-3. **Datos declarativos**: clases, hechizos, dotes, objetos y condiciones se modelan como datos, no como casos especiales en código.
-4. **La interfaz es reemplazable**: el motor de dominio debe poder ejecutarse sin navegador (ver `apps/game-engine`).
+Tests: `cd backend; go test ./...` · `cd frontend; pnpm test`
 
-Ver [`docs/arquitectura.md`](docs/arquitectura.md) para el detalle completo.
+## Producción (un solo contenedor)
+
+```powershell
+docker compose up --build
+docker compose exec app seed      # crea perfiles y muestra contraseñas temporales
+```
+
+### HTTPS y variables de entorno
+
+| Variable | Qué hace |
+|---|---|
+| `DOMAIN` | Si lo definís, el servidor habla **HTTPS solo** con certificado Let's Encrypt (puertos 80 y 443, certificados en `/data/certs`). Pensado para un VPS con IP pública y el dominio apuntando a ella. |
+| `COOKIE_SECURE` | `true` → cookie `__Host-` + `Secure`, y cabecera HSTS. **Obligatorio en producción.** (Con `DOMAIN` se activa solo.) |
+| `TRUSTED_PROXY_HOPS` | Cuántos proxies de confianza hay delante (Fly/Railway/Render/nginx = `1`; ninguno = `0`). Define de dónde sale la IP real del cliente para el bloqueo de intentos. |
+| `REDIRECT_HTTPS` | `true` → redirige `http://` a `https://` cuando el proxy avisa que llegó por http. |
+| `DB_PATH`, `PORT` | Ubicación de la base SQLite (montá un volumen) y puerto. |
+
+Dos formas de desplegar:
+1. **Plataforma con HTTPS propio** (Fly.io, Railway, Render…): dejá los valores por defecto de la imagen (`COOKIE_SECURE=true`, `TRUSTED_PROXY_HOPS=1`, `REDIRECT_HTTPS=true`) y montá un volumen en `/data`.
+2. **VPS directo**: `DOMAIN=mesa.tudominio.com`, publicá los puertos 80 y 443 y montá `/data`.
+
+⚠️ Nunca pongas `TRUSTED_PROXY_HOPS` mayor que 0 si el servidor está expuesto sin proxy: la IP se podría falsificar.
