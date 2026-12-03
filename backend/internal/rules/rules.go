@@ -39,6 +39,9 @@ type Option struct {
 	Name    string  `json:"name"`
 	Desc    string  `json:"desc"`
 	Effects Effects `json:"effects,omitempty"`
+	// Granted: hechizos que siempre tiene preparados (dominio). Expanded: hechizos que se suman a su lista (patrón).
+	Granted  []string `json:"granted,omitempty"`
+	Expanded []string `json:"expanded,omitempty"`
 }
 
 // Choice es una decisión con opciones (estilo de combate, dominio, linaje dracónico…).
@@ -72,6 +75,7 @@ type Race struct {
 	Languages    string         `json:"languages"`
 	Traits       []Trait        `json:"traits"`
 	Choices      []Choice       `json:"choices,omitempty"`
+	Spell        *RaceSpell     `json:"spell,omitempty"`
 }
 
 type EquipOption struct {
@@ -87,27 +91,28 @@ type EquipChoice struct {
 }
 
 type Class struct {
-	ID          string        `json:"id"`
-	Name        string        `json:"name"`
-	Desc        string        `json:"desc"`
-	Beginner    bool          `json:"beginner,omitempty"`
-	Role        string        `json:"role"`
-	HitDie      int           `json:"hitDie"`
-	Primary     []string      `json:"primary"`
-	Saves       []string      `json:"saves"`
-	SkillCount  int           `json:"skillCount"`
-	SkillFrom   []string      `json:"skillFrom"`
-	ArmorText   string        `json:"armorText"`
-	WeaponsText string        `json:"weaponsText"`
-	ToolsText   string        `json:"toolsText"`
-	Weapons     []string      `json:"weapons"` // "simple", "martial" o ids de arma
-	Unarmored   string        `json:"unarmored,omitempty"`
-	Caster      string        `json:"caster,omitempty"`
-	Expertise   int           `json:"expertise,omitempty"`
-	Features    []Trait       `json:"features"`
-	Choices     []Choice      `json:"choices,omitempty"`
-	Equipment   []EquipChoice `json:"equipment"`
-	Fixed       []string      `json:"fixed"`
+	ID           string        `json:"id"`
+	Name         string        `json:"name"`
+	Desc         string        `json:"desc"`
+	Beginner     bool          `json:"beginner,omitempty"`
+	Role         string        `json:"role"`
+	HitDie       int           `json:"hitDie"`
+	Primary      []string      `json:"primary"`
+	Saves        []string      `json:"saves"`
+	SkillCount   int           `json:"skillCount"`
+	SkillFrom    []string      `json:"skillFrom"`
+	ArmorText    string        `json:"armorText"`
+	WeaponsText  string        `json:"weaponsText"`
+	ToolsText    string        `json:"toolsText"`
+	Weapons      []string      `json:"weapons"` // "simple", "martial" o ids de arma
+	Unarmored    string        `json:"unarmored,omitempty"`
+	Caster       string        `json:"caster,omitempty"`
+	Spellcasting *Spellcasting `json:"spellcasting,omitempty"`
+	Expertise    int           `json:"expertise,omitempty"`
+	Features     []Trait       `json:"features"`
+	Choices      []Choice      `json:"choices,omitempty"`
+	Equipment    []EquipChoice `json:"equipment"`
+	Fixed        []string      `json:"fixed"`
 }
 
 type Background struct {
@@ -177,6 +182,7 @@ type Ruleset struct {
 	Items       []Item          `json:"items"`
 	Glossary    []GlossaryEntry `json:"glossary"`
 	Story       Story           `json:"story"`
+	Spells      []Spell         `json:"spells"`
 
 	races   map[string]*Race
 	classes map[string]*Class
@@ -184,6 +190,7 @@ type Ruleset struct {
 	skills  map[string]*Skill
 	feats   map[string]*Feat
 	items   map[string]*Item
+	spells  map[string]*Spell
 }
 
 func (rs *Ruleset) Race(id string) *Race             { return rs.races[id] }
@@ -211,7 +218,7 @@ func Load() (*Ruleset, error) {
 	rs := &Ruleset{}
 	for name, dst := range map[string]any{
 		"races": &rs.Races, "classes": &rs.Classes, "backgrounds": &rs.Backgrounds, "skills": &rs.Skills,
-		"feats": &rs.Feats, "items": &rs.Items, "glossary": &rs.Glossary, "story": &rs.Story,
+		"feats": &rs.Feats, "items": &rs.Items, "glossary": &rs.Glossary, "story": &rs.Story, "spells": &rs.Spells,
 	} {
 		if err := load(name, dst); err != nil {
 			return nil, err
@@ -219,6 +226,10 @@ func Load() (*Ruleset, error) {
 	}
 	rs.races, rs.classes, rs.bgs = map[string]*Race{}, map[string]*Class{}, map[string]*Background{}
 	rs.skills, rs.feats, rs.items = map[string]*Skill{}, map[string]*Feat{}, map[string]*Item{}
+	rs.spells = map[string]*Spell{}
+	for i := range rs.Spells {
+		rs.spells[rs.Spells[i].ID] = &rs.Spells[i]
+	}
 	for i := range rs.Races {
 		rs.races[rs.Races[i].ID] = &rs.Races[i]
 	}
@@ -315,6 +326,9 @@ func (rs *Ruleset) check() error {
 		if !ok || len(p.Traits) != 8 || len(p.Ideals) != 6 || len(p.Bonds) != 6 || len(p.Flaws) != 6 {
 			return fmt.Errorf("personalidad incompleta para el trasfondo %s", b.ID)
 		}
+	}
+	if err := rs.checkSpells(); err != nil {
+		return err
 	}
 	validAbility := func(a string) bool { _, ok := abilityNames[a]; return ok }
 	ids := map[string]bool{}

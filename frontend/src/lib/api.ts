@@ -104,7 +104,7 @@ export interface ArtItem { kind: ArtKind; refId: string; v: string }
 
 export interface Trait { name: string; desc: string }
 export interface Effects { rangedAttack?: number; acArmored?: number; dmgOneHanded?: number; hpPerLevel?: number; unarmoredBase?: number }
-export interface Option { id: string; name: string; desc: string; effects?: Effects }
+export interface Option { id: string; name: string; desc: string; effects?: Effects; granted?: string[]; expanded?: string[] }
 export interface Choice { id: string; label: string; help: string; options: Option[] }
 export interface Race {
   id: string; name: string; desc: string; beginner?: boolean; size: string; speed: number
@@ -112,6 +112,7 @@ export interface Race {
   asiChoice?: { count: number; amount: number; exclude?: AbilityKey[] }
   skills?: string[]; skillChoices?: number; featChoice?: boolean; languages: string
   traits: Trait[]; choices?: Choice[]
+  spell?: { ability: AbilityKey; choose?: string; fixed?: string[] }
 }
 export interface EquipOption { id: string; label: string; items: string[] }
 export interface EquipChoice { id: string; prompt: string; options: EquipOption[] }
@@ -120,6 +121,7 @@ export interface ClassDef {
   primary: AbilityKey[]; saves: AbilityKey[]; skillCount: number; skillFrom: string[]
   armorText: string; weaponsText: string; toolsText: string; expertise?: number
   features: Trait[]; choices?: Choice[]; equipment: EquipChoice[]; fixed: string[]
+  caster?: AbilityKey; spellcasting?: Spellcasting
 }
 export interface Background {
   id: string; name: string; desc: string; skills: string[]; tools: string; languages: number
@@ -134,7 +136,7 @@ export interface Item {
 export interface GlossaryEntry { id: string; term: string; aliases: string[]; short: string; long: string }
 export interface Ruleset {
   races: Race[]; classes: ClassDef[]; backgrounds: Background[]; skills: Skill[]
-  feats: Feat[]; items: Item[]; glossary: GlossaryEntry[]; story: StoryRules
+  feats: Feat[]; items: Item[]; glossary: GlossaryEntry[]; story: StoryRules; spells: Spell[]
 }
 
 export interface Personality { traits: string[]; ideals: string[]; bonds: string[]; flaws: string[] }
@@ -170,6 +172,7 @@ export interface Choices {
   equip: Record<string, string>
   weapons: Record<string, string>
   story: Bio
+  spells: Spells
 }
 
 export interface Problem { step: string; msg: string }
@@ -185,8 +188,30 @@ export interface Sheet {
   attacks: { name: string; bonus: number; damage: string; props: string[]; prof: boolean }[]
   items: { id: string; name: string; qty: number; desc?: string }[]
   backgroundGear: string; gold: number; alignment?: string
+  spellcasting?: SpellcastingOut
 }
 export interface CharacterOut {
   id: number; ownerId: number; owner: string; name: string
   choices: Choices; sheet: Sheet; problems: Problem[]; portrait: string; createdAt: string; updatedAt: string
+}
+
+// ───── Hechizos (nivel 0 y 1) ─────
+export interface Spell {
+  id: string; name: string; level: 0 | 1; school: string; time: string; range: string; comp: string; dur: string
+  desc: string; ritual?: boolean; conc?: boolean; classes?: string[]
+}
+/** known: conoce N; prepared: prepara mod + nivel de toda su lista; book: libro de N y prepara mod + nivel. */
+export interface Spellcasting { cantrips: number; mode: 'known' | 'prepared' | 'book'; count?: number; slots: number; pact?: boolean }
+export interface Spells {
+  cantrips: string[]
+  /** Conocidos, preparados o libro de conjuros, según la clase. */
+  list: string[]
+  /** Solo el mago: cuáles de su libro prepara. */
+  prepared: string[]
+  raceCantrip: string
+}
+export interface SpellOut extends Spell { source: string; prepared: boolean; always?: boolean }
+export interface SpellcastingOut {
+  ability: AbilityKey; abilityName: string; dc: number; attack: number; mode: 'known' | 'prepared' | 'book' | 'race'
+  slots: number; pact?: boolean; cantrips: SpellOut[]; spells: SpellOut[]; prepareMax?: number
 }

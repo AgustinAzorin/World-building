@@ -11,6 +11,7 @@ import {
 } from './steps'
 import { normalize } from './helpers'
 import { LookStep, StoryStep } from './storySteps'
+import { SpellsStep } from './spellSteps'
 
 const STEPS = [
   { id: 'name', label: 'Nombre' },
@@ -20,10 +21,14 @@ const STEPS = [
   { id: 'background', label: 'Trasfondo' },
   { id: 'skills', label: 'Competencias' },
   { id: 'equipment', label: 'Equipo' },
+  { id: 'spells', label: 'Hechizos' },
   { id: 'look', label: 'Apariencia' },
   { id: 'story', label: 'Historia' },
   { id: 'review', label: 'Revisión' },
 ] as const
+
+/** Índice del último paso (la revisión): al editar un personaje ya creado se empieza ahí. */
+export const REVIEW_STEP = STEPS.length - 1
 
 interface Draft { c: Choices; step: number; pool: number[] }
 
@@ -117,7 +122,7 @@ export function Wizard({ rules, initial, characterId, draftKey, savedPortrait }:
 
   // La historia se mezcla campo a campo: así dos cambios seguidos no se pisan.
   const set = (patch: Partial<StepProps['c']>) =>
-    setC((prev) => normalize(rules, { ...prev, ...patch, story: { ...prev.story, ...patch.story } }))
+    setC((prev) => normalize(rules, { ...prev, ...patch, story: { ...prev.story, ...patch.story }, spells: { ...prev.spells, ...patch.spells } }))
 
   // Primer paso con problemas: no se puede saltar más allá.
   const stepIndex = (id: string) => STEPS.findIndex((s) => s.id === id)
@@ -159,6 +164,7 @@ export function Wizard({ rules, initial, characterId, draftKey, savedPortrait }:
     <BackgroundStep key="background" {...common} />,
     <SkillsStep key="skills" {...common} />,
     <EquipmentStep key="equipment" {...common} />,
+    <SpellsStep key="spells" {...common} />,
     <LookStep key="look" {...common} portraitSrc={portraitSrc} onPortrait={onPortrait} />,
     <StoryStep key="story" {...common} />,
     <ReviewStep key="review" sheet={preview.data?.sheet} bio={c.story} portraitSrc={portraitSrc} problems={problems} goTo={setStep} />,

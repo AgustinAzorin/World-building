@@ -47,7 +47,15 @@ Registro de elecciones para revisarlas más adelante. Formato: decisión → mot
 - **Retrato:** lo sube el dueño del personaje (el DM y el dueño lo ven; otros jugadores reciben 404). Misma validación que las ilustraciones (tipo real por contenido, máx. 2 MB, sin SVG, nombre aleatorio, `X-Requested-With`), guardado en `ART_DIR` y tabla `character_portraits` con borrado en cascada; al borrar el personaje o el retrato también se borra el archivo. Se sube **después** de guardar: en el asistente la imagen solo vive en el navegador (no se guarda en el borrador), y si la subida falla el personaje igual queda guardado y se avisa.
 - **Texto del jugador:** se muestra con `whitespace-pre-wrap` y React lo escapa; nunca se interpreta como HTML ni como glosario.
 
+## Hechizos (parte 3 de la hoja)
+- **Alcance nivel 1:** solo trucos y hechizos de nivel 1 del SRD (25 + 53, en `rules/data/spells.json`, textos en español escritos para esta mesa). Clases con magia en nivel 1: bardo, clérigo, druida, hechicero, brujo y mago. Paladín y explorador empiezan en nivel 2, así que su paso muestra un aviso y se sigue.
+- **Cómo se elige** (`classes.json` → `spellcasting`): *known* (bardo, hechicero, brujo: N conocidos), *prepared* (clérigo, druida: modificador + 1 de toda su lista) y *book* (mago: 6 en el libro y modificador + 1 preparados). Exactamente N, igual que habilidades y equipo: el servidor valida y el asistente recorta si un cambio de atributo o clase baja el cupo.
+- **Extras por elección:** el Dominio de la Vida da Bendecir y Curar heridas siempre preparados (no cuentan en el cupo) y el patrón Infernal suma Manos ardientes y Orden imperiosa a la lista del brujo (`granted` / `expanded` en la opción). Raza: el elfo alto elige un truco de mago (distinto de los de su clase) y el tiefling recibe Taumaturgia (`spell` en la raza), con su propio atributo de lanzamiento.
+- **Derivados en el servidor:** CD = 8 + competencia + modificador, ataque = competencia + modificador, espacios (el brujo tiene 1 de pacto). Las elecciones de hechizos de una clase sin magia se ignoran.
+- **Personajes ya creados:** los lanzadores creados antes de esta etapa no tienen hechizos elegidos, así que la hoja los marca como incompletos hasta que se editen y los completen.
+- **Pendiente dentro de la parte 3:** espacios usados/recuperación en la mesa, y hechizos de nivel 2 en adelante junto con subir de nivel.
+
 ## Pendiente / próximas iteraciones
-- Hoja parte 3 (hechizos); subir de nivel.
+- Subir de nivel (con hechizos de nivel 2+, paladín y explorador).
 - Panel del DM: resetear contraseñas desde la UI, alta/baja de perfiles.
 - Backups automáticos del `.db` y de `ART_DIR`, y elección de hosting (Fly.io/Railway/VPS).

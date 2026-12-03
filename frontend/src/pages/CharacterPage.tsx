@@ -52,7 +52,7 @@ export function CharacterPage() {
               </div>
               {notice && <p role="status" className="mb-4 rounded-lg border border-ember/50 bg-ember/10 px-3 py-2 text-sm">{notice}</p>}
               <SheetView sheet={ch.sheet} bio={ch.choices.story} portraitSrc={ch.portrait ? portraitUrl(ch.id, ch.portrait) : undefined} />
-              <p className="mt-4 text-sm text-parchment-dim">Los hechizos llegan más adelante.</p>
+              <p className="mt-4 text-sm text-parchment-dim">Por ahora la hoja es de nivel 1; subir de nivel llega más adelante.</p>
             </>
           )}
         </div>

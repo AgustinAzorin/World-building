@@ -4,7 +4,7 @@ import { api, type AbilityMethod } from '../../lib/api'
 import { emptyChoices, useRules, useSettings, withDefaults } from '../../lib/rules'
 import { startingBase } from './helpers'
 import { useMe } from '../../lib/useMe'
-import { Wizard, loadDraft } from './Wizard'
+import { REVIEW_STEP, Wizard, loadDraft } from './Wizard'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { GuestGate, Shell } from '../Shell'
@@ -41,7 +41,7 @@ export function WizardPage() {
             draftKey={characterId ? undefined : `wb-draft-v1-${me.data.id}`}
             initial={
               characterId
-                ? { c: withDefaults(existing.data!.choices), step: 9, pool: [] }
+                ? { c: withDefaults(existing.data!.choices), step: REVIEW_STEP, pool: [] }
                 : withMethod(loadDraft(`wb-draft-v1-${me.data.id}`), settings.data.abilityMethod)
             }
           />
