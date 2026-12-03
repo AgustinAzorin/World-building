@@ -110,7 +110,8 @@ func decodeLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) boo
 
 // previewCharacter calcula la hoja para el asistente sin guardar nada.
 func (s *Server) previewCharacter(w http.ResponseWriter, r *http.Request) {
-	if s.user(w, r) == nil {
+	p := s.user(w, r)
+	if p == nil {
 		return
 	}
 	var ch rules.Choices
@@ -118,6 +119,15 @@ func (s *Server) previewCharacter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sheet, probs := s.rules.Compute(ch)
+	keep := ""
+	if id, err := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64); err == nil {
+		if c, err := s.store.GetCharacter(id); err == nil && c.ProfileID == p.ID {
+			keep = storedMethod(c)
+		}
+	}
+	if mp := s.methodProblem(ch.Method, keep); mp != nil {
+		probs = append(probs, *mp)
+	}
 	if probs == nil {
 		probs = []rules.Problem{}
 	}
@@ -138,6 +148,9 @@ func (s *Server) createCharacter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sheet, probs := s.rules.Compute(ch)
+	if mp := s.methodProblem(ch.Method, ""); mp != nil {
+		probs = append(probs, *mp)
+	}
 	if len(probs) > 0 {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": probs[0].Msg, "problems": probs})
 		return
@@ -204,6 +217,9 @@ func (s *Server) updateCharacter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sheet, probs := s.rules.Compute(ch)
+	if mp := s.methodProblem(ch.Method, storedMethod(c)); mp != nil {
+		probs = append(probs, *mp)
+	}
 	if len(probs) > 0 {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": probs[0].Msg, "problems": probs})
 		return
@@ -227,4 +243,10 @@ func (s *Server) deleteCharacter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func storedMethod(c *db.Character) string {
+	var ch rules.Choices
+	json.Unmarshal([]byte(c.Data), &ch)
+	return ch.Method
 }

@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, type CharacterOut } from '../lib/api'
 import { ME_KEY, useMe } from '../lib/useMe'
-import { useRules } from '../lib/rules'
+import { SETTINGS_KEY, useRules, useSettings } from '../lib/rules'
+import { METHOD_INFO } from './wizard/helpers'
 import { ArtImage } from '../components/ArtImage'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
 import { Shell } from './Shell'
@@ -46,6 +47,30 @@ function PlayerHome() {
   )
 }
 
+function MethodPicker() {
+  const qc = useQueryClient()
+  const current = useSettings().data?.abilityMethod
+  const m = useMutation({
+    mutationFn: api.setAbilityMethod,
+    onSuccess: (d) => qc.setQueryData(SETTINGS_KEY, d),
+  })
+  return (
+    <section className="mt-5 rounded-xl border border-parchment/15 bg-ink-2 p-4">
+      <h2 className="font-display text-lg font-semibold text-ember">Cómo se eligen los atributos</h2>
+      <p className="text-sm text-parchment-dim">Es el método que van a ver tus jugadores al crear su personaje. Los personajes que ya existen conservan el suyo.</p>
+      <div role="radiogroup" aria-label="Método de atributos" className="mt-3 grid gap-2 sm:grid-cols-3">
+        {(Object.keys(METHOD_INFO) as (keyof typeof METHOD_INFO)[]).map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={current === k} disabled={m.isPending} onClick={() => m.mutate(k)}
+            className={`rounded-lg border-2 p-3 text-left ${current === k ? 'border-ember bg-ink-3' : 'border-parchment/15 hover:border-parchment/40'}`}>
+            <span className="block font-semibold">{METHOD_INFO[k].name}{current === k && ' ✓'}</span>
+            <span className="mt-0.5 block text-sm text-parchment-dim">{METHOD_INFO[k].desc}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function DmHome() {
   useRules()
   const q = useQuery({ queryKey: ['characters', 'all'], queryFn: api.allCharacters })
@@ -57,6 +82,7 @@ function DmHome() {
         <h1 className="rise font-display text-3xl font-extrabold">La mesa</h1>
         <Link to="/dm/ilustraciones" className="rounded-lg border border-ember/60 px-4 py-2 font-semibold text-ember hover:bg-ember/10">🖼 Ilustraciones</Link>
       </div>
+      <MethodPicker />
       {q.isSuccess && groups.size === 0 && <p className="mt-3 text-lg text-parchment-dim">Todavía nadie creó un personaje. Cuando lo hagan, los vas a ver acá.</p>}
       {[...groups].map(([owner, chars]) => (
         <div key={owner} className="mt-6">

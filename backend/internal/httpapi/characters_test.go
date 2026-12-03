@@ -230,3 +230,43 @@ func TestArtUploadFlow(t *testing.T) {
 }
 
 func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
+
+func TestDMChoosesAbilityMethod(t *testing.T) {
+	e := setupGame(t)
+	var got map[string]string
+	rec := do(e.h, "GET", "/api/settings", nil, e.mate)
+	json.Unmarshal(rec.Body.Bytes(), &got)
+	if got["abilityMethod"] != "standard" {
+		t.Fatalf("por defecto debería ser la serie estándar: %v", got)
+	}
+	if do(e.h, "PUT", "/api/dm/settings", map[string]string{"abilityMethod": "roll"}, e.mate).Code != 403 {
+		t.Error("un jugador no cambia el método")
+	}
+	if do(e.h, "PUT", "/api/dm/settings", map[string]string{"abilityMethod": "inventado"}, e.dm).Code != 400 {
+		t.Error("método inválido")
+	}
+	id := create(t, e, e.mate) // creado con la serie estándar
+
+	if do(e.h, "PUT", "/api/dm/settings", map[string]string{"abilityMethod": "pointbuy"}, e.dm).Code != 200 {
+		t.Fatal("el DM debería poder cambiarlo")
+	}
+	// Un personaje nuevo con otro método se rechaza, también en la vista previa.
+	if rec := do(e.h, "POST", "/api/characters", validChars(), e.euge); rec.Code != 422 {
+		t.Errorf("método distinto al del DM = %d", rec.Code)
+	}
+	prev := do(e.h, "POST", "/api/characters/preview", validChars(), e.euge)
+	if !bytes.Contains(prev.Body.Bytes(), []byte("Tu DM definió")) {
+		t.Errorf("la vista previa debería avisar: %s", prev.Body)
+	}
+	// Compra de puntos válida (27 puntos exactos: 15,15,15,8,8,8).
+	c := validChars()
+	c["method"] = "pointbuy"
+	c["base"] = map[string]int{"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 8, "cha": 8} // 9+5+7 = 21
+	if rec := do(e.h, "POST", "/api/characters", c, e.euge); rec.Code != http.StatusCreated {
+		t.Errorf("con el método del DM debería crear: %d %s", rec.Code, rec.Body)
+	}
+	// El personaje viejo conserva su método al editarse.
+	if rec := do(e.h, "PUT", "/api/characters/"+itoa(id), validChars(), e.mate); rec.Code != 200 {
+		t.Errorf("editar con su método original: %d %s", rec.Code, rec.Body)
+	}
+}

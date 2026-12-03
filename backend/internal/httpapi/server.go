@@ -87,6 +87,9 @@ func New(store *db.Store, cfg Config, static fs.FS) http.Handler {
 			r.Delete("/characters/{id}", s.deleteCharacter)
 			r.Get("/dm/characters", s.listAllCharacters)
 
+			r.Get("/settings", s.getSettings)
+			r.Put("/dm/settings", s.putSettings)
+
 			r.Get("/art", s.listArt)
 			r.Delete("/dm/art/{kind}/{ref}", s.deleteArt)
 		})

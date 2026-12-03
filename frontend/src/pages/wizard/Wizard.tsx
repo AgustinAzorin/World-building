@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError, type Choices, type Problem, type Ruleset, type Sheet } from '../../lib/api'
-import { emptyChoices, signed } from '../../lib/rules'
+import { emptyChoices, modStyle, signed } from '../../lib/rules'
+import { ChoiceBlocks } from '../../components/ChoiceBlocks'
 import { SheetView } from '../../components/SheetView'
 import { ABILITIES } from '../../lib/api'
 import {
@@ -37,22 +38,21 @@ export function loadDraft(key: string): Draft | null {
 function MiniSheet({ sheet }: { sheet?: Sheet }) {
   if (!sheet) return null
   return (
-    <div className="rounded-xl border border-parchment/15 bg-ink-2 p-3">
-      <p className="font-display text-lg font-semibold">{sheet.name || 'Tu personaje'}</p>
-      <p className="text-sm text-parchment-dim">{[sheet.race, sheet.class, sheet.background].filter(Boolean).join(' · ') || 'Sin elegir todavía'}</p>
-      <div className="mt-2 grid grid-cols-6 gap-1 text-center">
+    <div className="rounded-xl border border-parchment/15 bg-ink-2 p-4">
+      <p className="font-display text-2xl font-semibold">{sheet.name || 'Tu personaje'}</p>
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6">
         {ABILITIES.map((a) => (
-          <div key={a.key} className="rounded bg-ink px-0.5 py-1">
-            <div className="text-[10px] text-parchment-dim">{a.short}</div>
-            <div className="font-semibold leading-tight">{signed(sheet.abilities[a.key].mod)}</div>
-            <div className="text-[11px] text-parchment-dim">{sheet.abilities[a.key].total}</div>
+          <div key={a.key} className="rounded-lg bg-ink px-1 py-2">
+            <div className="text-xs font-semibold tracking-wide text-parchment-dim">{a.short}</div>
+            <div className="font-display text-3xl font-semibold leading-tight" style={modStyle(sheet.abilities[a.key].mod)}>{signed(sheet.abilities[a.key].mod)}</div>
+            <div className="text-sm text-parchment-dim">{sheet.abilities[a.key].total}</div>
           </div>
         ))}
       </div>
-      <div className="mt-2 flex justify-around text-center">
-        <div><div className="text-[10px] uppercase text-parchment-dim">CA</div><div className="font-display text-xl">{sheet.ac}</div></div>
-        <div><div className="text-[10px] uppercase text-parchment-dim">PG</div><div className="font-display text-xl">{sheet.hp || '—'}</div></div>
-        <div><div className="text-[10px] uppercase text-parchment-dim">Vel.</div><div className="font-display text-xl">{sheet.speed || '—'}</div></div>
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-lg bg-ink py-2"><div className="text-xs uppercase text-parchment-dim">CA</div><div className="font-display text-3xl">{sheet.ac}</div></div>
+        <div className="rounded-lg bg-ink py-2"><div className="text-xs uppercase text-parchment-dim">PG</div><div className="font-display text-3xl">{sheet.hp || '—'}</div></div>
+        <div className="rounded-lg bg-ink py-2"><div className="text-xs uppercase text-parchment-dim">Vel.</div><div className="font-display text-3xl">{sheet.speed || '—'}</div></div>
       </div>
     </div>
   )
@@ -85,8 +85,8 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
   }, [c])
 
   const preview = useQuery({
-    queryKey: ['preview', debounced],
-    queryFn: () => api.previewCharacter(debounced),
+    queryKey: ['preview', debounced, characterId],
+    queryFn: () => api.previewCharacter(debounced, characterId),
     placeholderData: keepPreviousData,
   })
   const settled = debounced === c && !preview.isFetching
@@ -133,7 +133,7 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
   }
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-5 lg:grid-cols-[1fr_300px]">
+    <div className={`mx-auto grid gap-6 px-4 py-5 ${isReview ? 'max-w-5xl' : 'max-w-[1900px] lg:grid-cols-[minmax(0,1fr)_440px] xl:grid-cols-[minmax(0,1.15fr)_minmax(520px,1fr)] xl:gap-8 xl:px-8 2xl:grid-cols-[minmax(0,1.2fr)_minmax(600px,1fr)]'}`}>
       <div className="min-w-0">
         <nav aria-label="Pasos" className="mb-5">
           <ol className="flex gap-1 overflow-x-auto pb-1">
@@ -153,7 +153,7 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
           </ol>
         </nav>
 
-        <div className="lg:hidden mb-4"><MiniSheet sheet={preview.data?.sheet} /></div>
+        <div className={`mb-4 space-y-2 lg:hidden ${isReview ? 'hidden' : ''}`}><MiniSheet sheet={preview.data?.sheet} /><ChoiceBlocks rules={rules} c={c} sheet={preview.data?.sheet} step={STEPS[step]!.id} /></div>
 
         <h1 className="mb-3 font-display text-2xl font-extrabold">{STEPS[step]!.label === 'Revisión' ? 'Revisá tu personaje' : `Paso ${step + 1}: ${STEPS[step]!.label}`}</h1>
         {stepNode}
@@ -182,10 +182,11 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
         {error && <p role="alert" className="mt-3 text-blood">{error}</p>}
       </div>
 
-      <aside className="hidden lg:block">
-        <div className="sticky top-4 space-y-3">
+      <aside className={isReview ? 'hidden' : 'hidden lg:block'}>
+        <div className="sticky top-4 max-h-[calc(100vh-2rem)] space-y-3 overflow-y-auto pr-1">
           <p className="font-display text-sm uppercase tracking-widest text-parchment-dim">Tu hoja hasta ahora</p>
           <MiniSheet sheet={preview.data?.sheet} />
+          <ChoiceBlocks rules={rules} c={c} sheet={preview.data?.sheet} step={STEPS[step]!.id} />
         </div>
       </aside>
     </div>

@@ -44,5 +44,15 @@ export function normalize(rules: Ruleset, c: Choices): Choices {
   return expertise.length === c.expertise.length ? c : { ...c, expertise }
 }
 
+export const METHOD_INFO = {
+  standard: { name: 'Serie estándar', desc: 'Repartís 15, 14, 13, 12, 10 y 8 como quieras, un valor para cada atributo.' },
+  pointbuy: { name: 'Compra de puntos', desc: 'Tenés 27 puntos para subir cada atributo (de 8 a 15): más cuesta subir cuanto más alto.' },
+  roll: { name: 'Tirada de dados', desc: 'Tirás 4d6 seis veces (se descarta el menor) y repartís los resultados. Se tira una sola vez.' },
+} as const
+
+/** Atributos iniciales según el método que fijó el DM. */
+export const startingBase = (m: keyof typeof METHOD_INFO): Choices['base'] =>
+  m === 'pointbuy' ? Object.fromEntries(ABILITIES.map((a) => [a.key, 8])) : {}
+
 export const raceChoiceIds = (r?: Race) => (r?.choices ?? []).map((ch) => ch.id)
 export const classChoiceIds = (cl?: ClassDef) => (cl?.choices ?? []).map((ch) => ch.id)

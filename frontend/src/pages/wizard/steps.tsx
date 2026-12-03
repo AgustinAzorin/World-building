@@ -2,13 +2,13 @@ import { useMemo } from 'react'
 import {
   ABILITIES, type AbilityKey, type Choices, type ClassDef, type Item, type Ruleset,
 } from '../../lib/api'
-import { signed } from '../../lib/rules'
+import { modStyle, signed } from '../../lib/rules'
 import { ArtImage } from '../../components/ArtImage'
 import { RichText, Term } from '../../components/glossary/Glossary'
 import { ABILITY_TERM } from '../../components/SheetView'
 import { Chip, OptionCard, Panel } from '../../components/ui'
 import {
-  abilityName, abilityShort, classChoiceIds, grantedSkills, normalize, omit, POINT_COST, proficientSkills,
+  abilityName, abilityShort, classChoiceIds, METHOD_INFO, grantedSkills, normalize, omit, POINT_COST, proficientSkills,
   raceBonusText, raceChoiceIds, roll4d6, STANDARD_ARRAY,
 } from './helpers'
 
@@ -96,16 +96,6 @@ export function RaceStep({ rules, c, set }: StepProps) {
 
       {race && (
         <div className="mt-5 space-y-4">
-          <Panel title={race.name}>
-            <p><RichText text={race.desc} /></p>
-            <p className="mt-2 text-sm text-parchment-dim">Tamaño {race.size} · <Term id="velocidad">Velocidad</Term> {race.speed} pies · Idiomas: {race.languages}</p>
-            <ul className="mt-3 space-y-1.5">
-              {race.traits.map((t) => (
-                <li key={t.name}><span className="font-semibold">{t.name}. </span><span className="text-parchment-dim"><RichText text={t.desc} /></span></li>
-              ))}
-            </ul>
-          </Panel>
-
           {asi && (
             <Panel title={`Elegí ${asi.count} atributos para +${asi.amount}`}>
               <p className="mb-2 text-sm text-parchment-dim">Elegidos: {c.raceAsi.length} de {asi.count}.</p>
@@ -164,21 +154,6 @@ export function ClassStep({ rules, c, set }: StepProps) {
 
       {cls && (
         <div className="mt-5 space-y-4">
-          <Panel title={cls.name}>
-            <p><RichText text={cls.desc} /></p>
-            <dl className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
-              <div><dt className="inline font-semibold">Atributo clave: </dt><dd className="inline text-parchment-dim">{cls.primary.map(abilityName).join(' o ')}</dd></div>
-              <div><dt className="inline font-semibold"><Term id="dado-golpe">Dado de golpe</Term>: </dt><dd className="inline text-parchment-dim">d{cls.hitDie}</dd></div>
-              <div><dt className="inline font-semibold"><Term id="salvacion">Salvaciones</Term>: </dt><dd className="inline text-parchment-dim">{cls.saves.map(abilityName).join(' y ')}</dd></div>
-              <div><dt className="inline font-semibold">Armaduras: </dt><dd className="inline text-parchment-dim"><RichText text={cls.armorText} /></dd></div>
-              <div className="sm:col-span-2"><dt className="inline font-semibold">Armas: </dt><dd className="inline text-parchment-dim"><RichText text={cls.weaponsText} /></dd></div>
-            </dl>
-            <ul className="mt-3 space-y-1.5">
-              {cls.features.map((f) => (
-                <li key={f.name}><span className="font-semibold">{f.name}. </span><span className="text-parchment-dim"><RichText text={f.desc} /></span></li>
-              ))}
-            </ul>
-          </Panel>
           {cls.choices?.map((ch) => (
             <ChoiceGroup key={ch.id} choice={ch} value={c.choices[ch.id]} onPick={(id) => set({ choices: { ...c.choices, [ch.id]: id } })} />
           ))}
@@ -189,12 +164,6 @@ export function ClassStep({ rules, c, set }: StepProps) {
 }
 
 // ───── 4. Atributos ─────
-const METHODS = [
-  { id: 'standard', name: 'Serie estándar', tag: 'Recomendado', desc: 'Repartís 15, 14, 13, 12, 10 y 8 como quieras. Simple y parejo.' },
-  { id: 'pointbuy', name: 'Compra de puntos', tag: '', desc: 'Tenés 27 puntos para subir cada atributo (de 8 a 15). Más control.' },
-  { id: 'roll', name: 'Tirar dados', tag: 'Más azar', desc: 'Tirás 4d6 seis veces (se descarta el menor). Solo se tira una vez.' },
-] as const
-
 export function AbilitiesStep({ rules, c, set, pool, setPool }: StepProps & { pool: number[]; setPool: (p: number[]) => void }) {
   const cls = rules.classes.find((x) => x.id === c.classId)
   const race = rules.races.find((x) => x.id === c.raceId)
@@ -204,10 +173,6 @@ export function AbilitiesStep({ rules, c, set, pool, setPool }: StepProps & { po
     return r
   }, [race, c.raceAsi])
 
-  function setMethod(m: Choices['method']) {
-    if (m === c.method) return
-    set({ method: m, base: m === 'pointbuy' ? Object.fromEntries(ABILITIES.map((a) => [a.key, 8])) : {} })
-  }
   const values = c.method === 'standard' ? STANDARD_ARRAY : c.method === 'roll' ? pool : []
   const spent = ABILITIES.reduce((s, a) => s + (POINT_COST[c.base[a.key] ?? 8] ?? 0), 0)
 
@@ -229,16 +194,13 @@ export function AbilitiesStep({ rules, c, set, pool, setPool }: StepProps & { po
         Poné los números más altos en lo que más importa para tu clase{cls && <> (para <strong>{cls.name}</strong>: {cls.primary.map(abilityName).join(' / ')})</>}.
       </Intro>
 
-      <div role="radiogroup" aria-label="Método" className="grid gap-2 sm:grid-cols-3">
-        {METHODS.map((m) => (
-          <OptionCard key={m.id} selected={c.method === m.id} onClick={() => setMethod(m.id)}>
-            <span className="block p-3 pr-9">
-              <span className="block font-semibold">{m.name} {m.tag && <Chip tone="good">{m.tag}</Chip>}</span>
-              <span className="mt-1 block text-sm text-parchment-dim">{m.desc}</span>
-            </span>
-          </OptionCard>
-        ))}
-      </div>
+      {c.method && (
+        <div className="rounded-xl border border-ember/40 bg-ink-2 p-3">
+          <p className="text-xs uppercase tracking-wider text-parchment-dim">Cómo se eligen en esta mesa (lo define el DM)</p>
+          <p className="font-display text-lg font-semibold text-ember-hot">{METHOD_INFO[c.method].name}</p>
+          <p className="text-sm text-parchment-dim">{METHOD_INFO[c.method].desc}</p>
+        </div>
+      )}
 
       {c.method === 'roll' && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -301,7 +263,7 @@ export function AbilitiesStep({ rules, c, set, pool, setPool }: StepProps & { po
                     </td>
                     <td className="pr-2 text-ember-hot">{bonus ? `+${bonus}` : '—'}</td>
                     <td className="pr-2 text-lg font-semibold">{total ?? '—'}</td>
-                    <td className="text-parchment-dim">{total === undefined ? '—' : signed(Math.floor((total - 10) / 2))}</td>
+                    <td className="text-lg font-semibold" style={total === undefined ? undefined : modStyle(Math.floor((total - 10) / 2))}>{total === undefined ? '—' : signed(Math.floor((total - 10) / 2))}</td>
                   </tr>
                 )
               })}
@@ -316,7 +278,6 @@ export function AbilitiesStep({ rules, c, set, pool, setPool }: StepProps & { po
 
 // ───── 5. Trasfondo ─────
 export function BackgroundStep({ rules, c, set }: StepProps) {
-  const bg = rules.backgrounds.find((b) => b.id === c.backgroundId)
   const skillName = (id: string) => rules.skills.find((s) => s.id === id)?.name ?? id
   return (
     <div>
@@ -334,18 +295,6 @@ export function BackgroundStep({ rules, c, set }: StepProps) {
           </OptionCard>
         ))}
       </div>
-      {bg && (
-        <Panel title={bg.name} className="mt-5">
-          <p><RichText text={bg.desc} /></p>
-          <dl className="mt-3 space-y-1 text-sm">
-            <div><dt className="inline font-semibold">Habilidades: </dt><dd className="inline text-parchment-dim">{bg.skills.map(skillName).join(', ')}</dd></div>
-            {bg.tools && <div><dt className="inline font-semibold">Herramientas: </dt><dd className="inline text-parchment-dim">{bg.tools}</dd></div>}
-            {bg.languages > 0 && <div><dt className="inline font-semibold">Idiomas: </dt><dd className="inline text-parchment-dim">{bg.languages} a elección</dd></div>}
-            <div><dt className="inline font-semibold">Equipo: </dt><dd className="inline text-parchment-dim">{bg.equipment} y {bg.gold} po</dd></div>
-            <div><dt className="inline font-semibold">{bg.feature.name}. </dt><dd className="inline text-parchment-dim"><RichText text={bg.feature.desc} /></dd></div>
-          </dl>
-        </Panel>
-      )}
     </div>
   )
 }

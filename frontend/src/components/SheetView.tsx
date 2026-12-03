@@ -1,5 +1,5 @@
 import { ABILITIES, type AbilityKey, type Sheet } from '../lib/api'
-import { signed } from '../lib/rules'
+import { modStyle, signed } from '../lib/rules'
 import { RichText, Term } from './glossary/Glossary'
 import { Panel } from './ui'
 
@@ -35,7 +35,7 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
           return (
             <div key={a.key} className="rounded-xl border border-parchment/15 bg-ink-2 px-2 py-2 text-center">
               <div className="text-xs uppercase tracking-wider text-parchment-dim"><Term id={ABILITY_TERM[a.key]}>{a.name}</Term></div>
-              <div className="font-display text-3xl font-semibold">{signed(v.mod)}</div>
+              <div className="font-display text-3xl font-semibold" style={modStyle(v.mod)}>{signed(v.mod)}</div>
               <div className="mx-auto mt-0.5 w-fit rounded-full border border-parchment/25 px-2 text-sm">{v.total}</div>
             </div>
           )
@@ -59,7 +59,7 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
               return (
                 <li key={a.key} className="flex items-center gap-2">
                   <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full border ${s.prof ? 'border-ember bg-ember' : 'border-parchment/40'}`} />
-                  <span className="w-8 font-semibold">{signed(s.bonus)}</span>
+                  <span className="w-8 font-semibold" style={modStyle(s.bonus)}>{signed(s.bonus)}</span>
                   <span className={s.prof ? '' : 'text-parchment-dim'}>{a.name}</span>
                 </li>
               )
@@ -71,7 +71,7 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
             {sheet.skills.map((s) => (
               <li key={s.id} className="flex items-center gap-2 text-sm">
                 <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full border ${s.prof ? 'border-ember bg-ember' : 'border-parchment/40'}`} />
-                <span className="w-8 font-semibold">{signed(s.bonus)}</span>
+                <span className="w-8 font-semibold" style={modStyle(s.bonus)}>{signed(s.bonus)}</span>
                 <span className={s.prof ? '' : 'text-parchment-dim'}>
                   {s.name}{s.expertise && <span className="ml-1 text-xs text-ember-hot">(pericia)</span>}
                 </span>
@@ -92,7 +92,7 @@ export function SheetView({ sheet }: { sheet: Sheet }) {
                 {sheet.attacks.map((a) => (
                   <tr key={a.name} className="border-t border-parchment/10 align-top">
                     <td className="py-1.5 pr-2 font-semibold">{a.name}</td>
-                    <td className="pr-2">{signed(a.bonus)}{!a.prof && <span className="ml-1 text-xs text-blood">(sin competencia)</span>}</td>
+                    <td className="pr-2"><span className="font-semibold" style={modStyle(a.bonus)}>{signed(a.bonus)}</span>{!a.prof && <span className="ml-1 text-xs text-blood">(sin competencia)</span>}</td>
                     <td className="pr-2">{a.damage}</td>
                     <td className="text-parchment-dim"><RichText text={a.props.join(', ') || '—'} /></td>
                   </tr>
