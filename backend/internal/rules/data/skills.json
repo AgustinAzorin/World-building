@@ -1,0 +1,20 @@
+[
+  {"id":"acrobacias","name":"Acrobacias","ability":"dex","desc":"Mantener el equilibrio, hacer volteretas, caer sin lastimarte."},
+  {"id":"trato-animales","name":"Trato con animales","ability":"wis","desc":"Calmar a una bestia, montar, intuir lo que quiere un animal."},
+  {"id":"arcanos","name":"Arcanos","ability":"int","desc":"Saber de magia, hechizos, criaturas mágicas y planos de existencia."},
+  {"id":"atletismo","name":"Atletismo","ability":"str","desc":"Trepar, nadar, saltar, empujar o forcejear."},
+  {"id":"enganio","name":"Engaño","ability":"cha","desc":"Mentir, disfrazarte, aparentar lo que no sos."},
+  {"id":"historia","name":"Historia","ability":"int","desc":"Recordar eventos, reinos, guerras y leyendas del pasado."},
+  {"id":"perspicacia","name":"Perspicacia","ability":"wis","desc":"Adivinar las intenciones de alguien o si te está mintiendo."},
+  {"id":"intimidacion","name":"Intimidación","ability":"cha","desc":"Amenazar o imponer respeto para conseguir lo que querés."},
+  {"id":"investigacion","name":"Investigación","ability":"int","desc":"Buscar pistas, deducir, encontrar lo que está oculto."},
+  {"id":"medicina","name":"Medicina","ability":"wis","desc":"Estabilizar a un moribundo o diagnosticar una enfermedad."},
+  {"id":"naturaleza","name":"Naturaleza","ability":"int","desc":"Conocer plantas, animales, el clima y los ciclos naturales."},
+  {"id":"percepcion","name":"Percepción","ability":"wis","desc":"Notar cosas: un ruido, una emboscada, una puerta secreta."},
+  {"id":"interpretacion","name":"Interpretación","ability":"cha","desc":"Cantar, actuar, contar historias, entretener."},
+  {"id":"persuasion","name":"Persuasión","ability":"cha","desc":"Convencer a otros con tacto, buena fe o encanto."},
+  {"id":"religion","name":"Religión","ability":"int","desc":"Conocer dioses, rituales, símbolos sagrados y muertos vivientes."},
+  {"id":"juego-manos","name":"Juego de manos","ability":"dex","desc":"Robar una bolsa, esconder un objeto, hacer trucos de manos."},
+  {"id":"sigilo","name":"Sigilo","ability":"dex","desc":"Moverte sin hacer ruido y esconderte."},
+  {"id":"supervivencia","name":"Supervivencia","ability":"wis","desc":"Seguir rastros, cazar, orientarte y sobrevivir al aire libre."}
+]

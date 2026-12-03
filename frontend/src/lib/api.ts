@@ -36,6 +36,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T
 }
 
+const send = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) })
 const post = (body?: unknown): RequestInit => ({ method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 
 export const api = {
@@ -45,4 +46,118 @@ export const api = {
   logout: () => request<void>('/api/auth/logout', post()),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<Profile>('/api/auth/change-password', post({ currentPassword, newPassword })),
+
+  rules: () => request<Ruleset>('/api/rules'),
+  characters: () => request<CharacterOut[]>('/api/characters'),
+  allCharacters: () => request<CharacterOut[]>('/api/dm/characters'),
+  character: (id: number) => request<CharacterOut>(`/api/characters/${id}`),
+  previewCharacter: (c: Choices, id?: number) =>
+    request<{ sheet: Sheet; problems: Problem[] }>(`/api/characters/preview${id ? `?id=${id}` : ''}`, post(c)),
+  settings: () => request<{ abilityMethod: AbilityMethod }>('/api/settings'),
+  setAbilityMethod: (abilityMethod: AbilityMethod) => request<{ abilityMethod: AbilityMethod }>('/api/dm/settings', send('PUT', { abilityMethod })),
+  createCharacter: (c: Choices) => request<CharacterOut>('/api/characters', post(c)),
+  updateCharacter: (id: number, c: Choices) => request<CharacterOut>(`/api/characters/${id}`, send('PUT', c)),
+  deleteCharacter: (id: number) => request<void>(`/api/characters/${id}`, send('DELETE')),
+
+  art: () => request<ArtItem[]>('/api/art'),
+  deleteArt: (kind: ArtKind, refId: string) => request<void>(`/api/dm/art/${kind}/${refId}`, send('DELETE')),
+  uploadArt: async (kind: ArtKind, refId: string, file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    const res = await fetch(`/api/dm/art/${kind}/${refId}`, {
+      method: 'POST', body, credentials: 'same-origin', headers: { 'X-Requested-With': 'wb' },
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new ApiError(res.status, data.error ?? 'No se pudo subir la imagen')
+    return data as ArtItem
+  },
+}
+
+export const artUrl = (a: ArtItem) => `/api/art/${a.kind}/${a.refId}?v=${encodeURIComponent(a.v)}`
+
+// ───── Reglas y personajes (espejo de backend/internal/rules) ─────
+export type AbilityKey = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'
+export const ABILITIES: { key: AbilityKey; name: string; short: string }[] = [
+  { key: 'str', name: 'Fuerza', short: 'FUE' },
+  { key: 'dex', name: 'Destreza', short: 'DES' },
+  { key: 'con', name: 'Constitución', short: 'CON' },
+  { key: 'int', name: 'Inteligencia', short: 'INT' },
+  { key: 'wis', name: 'Sabiduría', short: 'SAB' },
+  { key: 'cha', name: 'Carisma', short: 'CAR' },
+]
+
+export type ArtKind = 'race' | 'class' | 'background'
+export interface ArtItem { kind: ArtKind; refId: string; v: string }
+
+export interface Trait { name: string; desc: string }
+export interface Effects { rangedAttack?: number; acArmored?: number; dmgOneHanded?: number; hpPerLevel?: number; unarmoredBase?: number }
+export interface Option { id: string; name: string; desc: string; effects?: Effects }
+export interface Choice { id: string; label: string; help: string; options: Option[] }
+export interface Race {
+  id: string; name: string; desc: string; beginner?: boolean; size: string; speed: number
+  asi?: Partial<Record<AbilityKey, number>>
+  asiChoice?: { count: number; amount: number; exclude?: AbilityKey[] }
+  skills?: string[]; skillChoices?: number; featChoice?: boolean; languages: string
+  traits: Trait[]; choices?: Choice[]
+}
+export interface EquipOption { id: string; label: string; items: string[] }
+export interface EquipChoice { id: string; prompt: string; options: EquipOption[] }
+export interface ClassDef {
+  id: string; name: string; desc: string; beginner?: boolean; role: string; hitDie: number
+  primary: AbilityKey[]; saves: AbilityKey[]; skillCount: number; skillFrom: string[]
+  armorText: string; weaponsText: string; toolsText: string; expertise?: number
+  features: Trait[]; choices?: Choice[]; equipment: EquipChoice[]; fixed: string[]
+}
+export interface Background {
+  id: string; name: string; desc: string; skills: string[]; tools: string; languages: number
+  feature: Trait; equipment: string; gold: number
+}
+export interface Skill { id: string; name: string; ability: AbilityKey; desc: string }
+export interface Feat { id: string; name: string; desc: string; prereq?: { ability: AbilityKey; min: number } }
+export interface Item {
+  id: string; name: string; kind: 'weapon' | 'armor' | 'shield' | 'gear' | 'pack'; cat?: string
+  melee?: boolean; ranged?: boolean; dmg?: string; dmgType?: string; props?: string[]; ac?: number; desc?: string
+}
+export interface GlossaryEntry { id: string; term: string; aliases: string[]; short: string; long: string }
+export interface Ruleset {
+  races: Race[]; classes: ClassDef[]; backgrounds: Background[]; skills: Skill[]
+  feats: Feat[]; items: Item[]; glossary: GlossaryEntry[]
+}
+
+export type AbilityMethod = 'standard' | 'pointbuy' | 'roll'
+/** Las decisiones del jugador; el servidor calcula todo lo demás. */
+export interface Choices {
+  name: string
+  raceId: string
+  classId: string
+  backgroundId: string
+  method: AbilityMethod | ''
+  base: Partial<Record<AbilityKey, number>>
+  raceAsi: AbilityKey[]
+  raceSkills: string[]
+  classSkills: string[]
+  expertise: string[]
+  feat: string
+  choices: Record<string, string>
+  equip: Record<string, string>
+  weapons: Record<string, string>
+}
+
+export interface Problem { step: string; msg: string }
+export interface Sheet {
+  name: string; level: number; race: string; class: string; background: string; size: string; speed: number
+  abilities: Record<AbilityKey, { base: number; racial: number; total: number; mod: number }>
+  profBonus: number
+  saves: Record<AbilityKey, { prof: boolean; bonus: number }>
+  skills: { id: string; name: string; ability: AbilityKey; prof: boolean; expertise: boolean; bonus: number }[]
+  hp: number; hitDie: string; ac: number; acNote?: string; initiative: number; passivePerception: number
+  languages: string; armorProf: string; weaponProf: string; toolProf: string
+  features: Trait[]
+  attacks: { name: string; bonus: number; damage: string; props: string[]; prof: boolean }[]
+  items: { id: string; name: string; qty: number; desc?: string }[]
+  backgroundGear: string; gold: number
+}
+export interface CharacterOut {
+  id: number; ownerId: number; owner: string; name: string
+  choices: Choices; sheet: Sheet; problems: Problem[]; createdAt: string; updatedAt: string
 }

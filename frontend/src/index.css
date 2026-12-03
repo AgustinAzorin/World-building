@@ -124,3 +124,30 @@ body {
   .seat-dm .seat-btn, .seat-standing .seat-btn { position: relative; }
   .seat-dm .seat-name, .seat-standing .seat-name { position: absolute; top: calc(100% - 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 }
+
+/* ───────── Glosario: palabras del juego ───────── */
+.term {
+  all: unset; cursor: help; display: inline;
+  color: var(--color-ember-hot);
+  border-bottom: 1.5px dotted rgba(240,184,72,.7);
+  transition: background-color .15s;
+}
+.term:hover, .term[aria-expanded='true'] { background: rgba(224,160,48,.16); border-bottom-style: solid; }
+.term:focus-visible { outline: 2px solid var(--color-ember-hot); outline-offset: 2px; border-radius: 3px; }
+
+/* ───────── Barra de desplazamiento compacta, a tono con la taberna ───────── */
+* {
+  scrollbar-width: thin; /* Firefox */
+  scrollbar-color: #6b4a22 transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #8a6030, #5a3d1c);
+  border-radius: 999px;
+  border: 2px solid var(--color-ink); /* deja el “carril” fino y el pulgar flotando */
+}
+*::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, var(--color-ember), #a8741f); }
+*::-webkit-scrollbar-corner { background: transparent; }
+html { scrollbar-gutter: stable; }
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }

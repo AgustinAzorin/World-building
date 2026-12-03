@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -52,6 +52,6 @@ describe('selector de perfiles', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Mate/ }))
     await userEvent.type(screen.getByLabelText('Contraseña'), 'buena-clave')
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
-    await waitFor(() => expect(screen.getByText(/Bienvenido, Mate/)).toBeInTheDocument())
+    expect(await screen.findByRole('heading', { name: 'Tus personajes' })).toBeInTheDocument()
   })
 })

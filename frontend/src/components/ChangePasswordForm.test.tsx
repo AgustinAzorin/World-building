@@ -23,9 +23,12 @@ describe('ChangePasswordForm', () => {
     await userEvent.click(screen.getByRole('button', { name: /Sugerir una contraseña segura/ }))
     const next = screen.getByLabelText('Nueva contraseña') as HTMLInputElement
     const again = screen.getByLabelText('Repetila') as HTMLInputElement
-    expect(next.type).toBe('text')
+    // los campos siguen siendo type=password (el navegador los necesita así para ofrecer guardarlos)
+    expect(next.type).toBe('password')
+    expect(again.type).toBe('password')
     expect(next.value).toMatch(/^[A-Za-z2-9]{4}(-[A-Za-z2-9]{4}){3}$/)
     expect(again.value).toBe(next.value)
+    expect(screen.getByTestId('suggested')).toHaveTextContent(next.value)
     expect(screen.getByText(/guardarla/)).toBeInTheDocument()
   })
 

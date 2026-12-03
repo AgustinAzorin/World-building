@@ -17,6 +17,7 @@ import (
 
 	"worldbuilding/internal/auth"
 	"worldbuilding/internal/db"
+	"worldbuilding/internal/rules"
 )
 
 const (
@@ -38,6 +39,8 @@ type Config struct {
 	// RedirectHTTPS redirige a https:// cuando el proxy avisa (X-Forwarded-Proto) que llegó por http.
 	// Requiere TrustedProxyHops > 0.
 	RedirectHTTPS bool
+	// ArtDir: carpeta donde el DM guarda las ilustraciones (vacío = deshabilitadas).
+	ArtDir string
 }
 
 type Server struct {
@@ -47,10 +50,15 @@ type Server struct {
 	static     fs.FS // frontend compilado; puede ser nil
 	cookieName string
 	bcryptSlot chan struct{}
+	rules      *rules.Ruleset
 }
 
 func New(store *db.Store, cfg Config, static fs.FS) http.Handler {
-	s := &Server{store: store, cfg: cfg, limiter: auth.NewLimiter(store), static: static,
+	rs, err := rules.Default()
+	if err != nil {
+		panic(err) // los datos embebidos están verificados en los tests
+	}
+	s := &Server{store: store, cfg: cfg, rules: rs, limiter: auth.NewLimiter(store), static: static,
 		cookieName: "wb_session", bcryptSlot: make(chan struct{}, maxBcryptJobs)}
 	if cfg.CookieSecure {
 		// __Host-: el navegador exige Secure, Path=/ y sin Domain → no se puede pisar desde subdominios.
@@ -62,12 +70,32 @@ func New(store *db.Store, cfg Config, static fs.FS) http.Handler {
 	r.Use(s.securityHeaders)
 
 	r.Route("/api", func(r chi.Router) {
-		r.Use(requireJSON)
-		r.Get("/profiles", s.listProfiles)
-		r.Post("/auth/login", s.login)
-		r.Post("/auth/logout", s.logout)
-		r.Get("/me", s.me)
-		r.Post("/auth/change-password", s.changePassword)
+		r.Group(func(r chi.Router) {
+			r.Use(requireJSON)
+			r.Get("/profiles", s.listProfiles)
+			r.Post("/auth/login", s.login)
+			r.Post("/auth/logout", s.logout)
+			r.Get("/me", s.me)
+			r.Post("/auth/change-password", s.changePassword)
+
+			r.Get("/rules", s.getRules)
+			r.Get("/characters", s.listCharacters)
+			r.Post("/characters", s.createCharacter)
+			r.Post("/characters/preview", s.previewCharacter)
+			r.Get("/characters/{id}", s.getCharacter)
+			r.Put("/characters/{id}", s.updateCharacter)
+			r.Delete("/characters/{id}", s.deleteCharacter)
+			r.Get("/dm/characters", s.listAllCharacters)
+
+			r.Get("/settings", s.getSettings)
+			r.Put("/dm/settings", s.putSettings)
+
+			r.Get("/art", s.listArt)
+			r.Delete("/dm/art/{kind}/{ref}", s.deleteArt)
+		})
+		// Imágenes: la descarga es cacheable y la subida es multipart (protegida con X-Requested-With).
+		r.Get("/art/{kind}/{ref}", s.getArt)
+		r.Post("/dm/art/{kind}/{ref}", s.putArt)
 	})
 	if static != nil {
 		r.NotFound(s.serveSPA)
@@ -113,7 +141,7 @@ func (s *Server) httpsRedirect(next http.Handler) http.Handler {
 func requireJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		if r.Method == http.MethodPost && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		if (r.Method == http.MethodPost || r.Method == http.MethodPut) && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 			writeErr(w, http.StatusUnsupportedMediaType, "Content-Type debe ser application/json")
 			return
 		}
