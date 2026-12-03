@@ -24,6 +24,7 @@ type Choices struct {
 	Equip        map[string]string `json:"equip"`   // equipChoiceId -> optionId
 	Weapons      map[string]string `json:"weapons"` // "equipChoiceId/idx" -> id de arma elegida
 	Story        Bio               `json:"story"`   // apariencia, personalidad e historia (opcional)
+	Spells       Spells            `json:"spells"`  // trucos y hechizos (solo clases y razas con magia)
 }
 
 // Bio es la parte 2 de la hoja. Todo es texto libre y opcional: las tablas solo ayudan a rellenarlo.
@@ -134,6 +135,7 @@ type Sheet struct {
 	BackgroundGear    string                `json:"backgroundGear"`
 	Gold              int                   `json:"gold"`
 	Alignment         string                `json:"alignment,omitempty"`
+	Spellcasting      *SpellcastingOut      `json:"spellcasting,omitempty"`
 }
 
 var pointCost = map[int]int{8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
@@ -451,6 +453,9 @@ func (rs *Ruleset) Compute(c Choices) (Sheet, []Problem) {
 			sh.Languages += fmt.Sprintf(" (+%d idioma(s) a elección por tu trasfondo)", bg.Languages)
 		}
 	}
+	// ---- hechizos ----
+	sh.Spellcasting = rs.spellcasting(c, race, class, sh, add)
+
 	// ---- apariencia, personalidad e historia (opcional, solo se validan largo y alineamiento) ----
 	if c.Story.Alignment != "" {
 		found := false

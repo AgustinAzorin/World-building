@@ -108,6 +108,7 @@ func TestRogueExpertiseAndSkillConflicts(t *testing.T) {
 		ClassSkills: []string{"sigilo", "percepcion", "persuasion", "juego-manos"}, // sigilo ya viene del trasfondo, percepción de la raza
 		Expertise:   []string{"sigilo", "juego-manos"},
 		Equip:       map[string]string{"arma": "estoque", "distancia": "arco", "paquete": "ladron"},
+		Spells:      Spells{RaceCantrip: "fire-bolt"},
 	}
 	if _, probs := rs.Compute(c); !hasStep(probs, "skills") {
 		t.Error("elegir una habilidad repetida debería ser un problema")
@@ -159,6 +160,7 @@ func TestSorcererDraconicAC(t *testing.T) {
 		ClassSkills: []string{"arcanos", "intimidacion"},
 		Picks:       map[string]string{"origen": "draconico", "linaje-draconico": "rojo"},
 		Equip:       map[string]string{"arma": "ballesta", "foco": "arcano", "paquete": "explorador"},
+		Spells:      Spells{Cantrips: []string{"fire-bolt", "ray-of-frost", "mage-hand", "prestidigitation"}, List: []string{"magic-missile", "shield"}},
 	}
 	sh, probs := rs.Compute(c)
 	if len(probs) != 0 {
@@ -211,4 +213,140 @@ func hasStep(probs []Problem, step string) bool {
 		}
 	}
 	return false
+}
+
+func wizard() Choices {
+	return Choices{
+		Name: "Ilyra", RaceID: "humano", ClassID: "mago", BackgroundID: "sabio", Method: "standard",
+		Base:        map[string]int{"str": 8, "dex": 14, "con": 13, "int": 15, "wis": 12, "cha": 10},
+		ClassSkills: []string{"investigacion", "medicina"},
+		Equip:       map[string]string{"arma": "baston", "foco": "arcano", "paquete": "erudito"},
+		Spells: Spells{
+			Cantrips: []string{"fire-bolt", "mage-hand", "light"},
+			List:     []string{"magic-missile", "shield", "mage-armor", "sleep", "detect-magic", "identify"},
+			Prepared: []string{"magic-missile", "shield", "mage-armor", "sleep"},
+		},
+	}
+}
+
+func TestWizardSpells(t *testing.T) {
+	rs := mustRules(t)
+	c := wizard()
+	sh, probs := rs.Compute(c)
+	if len(probs) != 0 {
+		t.Fatalf("mago válido: %v", probs)
+	}
+	sc := sh.Spellcasting
+	// Humano: Int 15+1 = 16 (+3). CD = 8 + 2 + 3 = 13, ataque +5, prepara 3+1 = 4.
+	if sc == nil || sc.DC != 13 || sc.Attack != 5 || sc.Slots != 2 || sc.PrepareMax != 4 || len(sc.Cantrips) != 3 || len(sc.Spells) != 6 {
+		t.Fatalf("hoja de hechizos: %+v", sc)
+	}
+
+	c.Spells.Prepared = []string{"magic-missile", "shield", "sleep"} // 3 de 4
+	if _, probs := rs.Compute(c); !hasStep(probs, "spells") {
+		t.Error("preparar menos hechizos de los permitidos debería avisar")
+	}
+	c = wizard()
+	c.Spells.Prepared = []string{"magic-missile", "shield", "mage-armor", "fog-cloud"}
+	if _, probs := rs.Compute(c); !hasStep(probs, "spells") {
+		t.Error("preparar un hechizo que no está en el libro debería fallar")
+	}
+	c = wizard()
+	c.Spells.Cantrips = []string{"fire-bolt", "mage-hand", "sacred-flame"} // truco de clérigo
+	if _, probs := rs.Compute(c); !hasStep(probs, "spells") {
+		t.Error("un truco fuera de la lista de la clase debería fallar")
+	}
+	c = wizard()
+	c.Spells.List[0] = "sleep" // repetido
+	if _, probs := rs.Compute(c); !hasStep(probs, "spells") {
+		t.Error("un hechizo repetido debería fallar")
+	}
+	c = wizard()
+	c.Spells.List[0] = "fire-bolt" // truco donde va un hechizo de nivel 1
+	if _, probs := rs.Compute(c); !hasStep(probs, "spells") {
+		t.Error("un truco no cuenta como hechizo de nivel 1")
+	}
+}
+
+func TestClericAndWarlockSpellExtras(t *testing.T) {
+	rs := mustRules(t)
+	c := Choices{
+		Name: "Mara", RaceID: "humano", ClassID: "clerigo", BackgroundID: "acolito", Method: "standard",
+		Base:        map[string]int{"str": 10, "dex": 8, "con": 13, "int": 12, "wis": 15, "cha": 14},
+		ClassSkills: []string{"medicina", "persuasion"},
+		Picks:       map[string]string{"dominio": "vida"},
+		Equip:       map[string]string{"arma": "maza", "armadura": "escamas", "distancia": "ballesta", "paquete": "sacerdote"},
+		Spells: Spells{
+			Cantrips: []string{"sacred-flame", "guidance", "light"},
+			// Sab 15+1 = 16 (+3): prepara 4, más Bendecir y Curar heridas siempre preparados.
+			List: []string{"healing-word", "guiding-bolt", "shield-of-faith", "sanctuary"},
+		},
+	}
+	sh, probs := rs.Compute(c)
+	if len(probs) != 0 {
+		t.Fatalf("clérigo válido: %v", probs)
+	}
+	if n := len(sh.Spellcasting.Spells); n != 6 || !sh.Spellcasting.Spells[0].Always {
+		t.Errorf("el dominio debería sumar 2 hechizos siempre preparados: %d", n)
+	}
+	c.Spells.List[0] = "bless" // ya lo tiene por el dominio
+	if _, probs := rs.Compute(c); !hasStep(probs, "spells") {
+		t.Error("elegir un hechizo que el dominio ya da debería avisar")
+	}
+
+	lock := Choices{
+		Name: "Vex", RaceID: "humano", ClassID: "brujo", BackgroundID: "noble", Method: "standard",
+		Base:        map[string]int{"str": 8, "dex": 13, "con": 14, "int": 10, "wis": 12, "cha": 15},
+		ClassSkills: []string{"arcanos", "enganio"},
+		Picks:       map[string]string{"patron": "infernal"},
+		Equip:       map[string]string{"arma": "ballesta", "foco": "arcano", "paquete": "erudito", "extra": "simple"}, Weapons: map[string]string{"extra/0": "daga"},
+		Spells: Spells{Cantrips: []string{"eldritch-blast", "mage-hand"}, List: []string{"hex", "burning-hands"}},
+	}
+	sh, probs = rs.Compute(lock)
+	if len(probs) != 0 {
+		t.Fatalf("brujo válido (Manos ardientes viene del patrón infernal): %v", probs)
+	}
+	if !sh.Spellcasting.Pact || sh.Spellcasting.Slots != 1 {
+		t.Errorf("el brujo tiene 1 espacio de pacto: %+v", sh.Spellcasting)
+	}
+	lock.Picks["patron"] = ""
+	if _, probs := rs.Compute(lock); !hasStep(probs, "spells") {
+		t.Error("sin patrón infernal, Manos ardientes no está en la lista del brujo")
+	}
+}
+
+func TestRaceCantripAndNonCasters(t *testing.T) {
+	rs := mustRules(t)
+	// Un guerrero sin magia no pide nada y la hoja no trae bloque de hechizos.
+	if sh, probs := rs.Compute(fighter()); len(probs) != 0 || sh.Spellcasting != nil {
+		t.Fatalf("guerrero: %v %+v", probs, sh.Spellcasting)
+	}
+	// Elfo alto guerrero: el truco de mago es obligatorio y no puede repetir el de la clase.
+	c := fighter()
+	c.RaceID = "elfo-alto"
+	c.ClassSkills = []string{"acrobacias", "supervivencia"}
+	if _, probs := rs.Compute(c); !hasStep(probs, "spells") {
+		t.Fatal("el elfo alto debería tener que elegir un truco")
+	}
+	c.Spells.RaceCantrip = "sacred-flame" // no es de mago
+	if _, probs := rs.Compute(c); !hasStep(probs, "spells") {
+		t.Error("el truco de elfo alto tiene que ser de la lista de mago")
+	}
+	c.Spells.RaceCantrip = "light"
+	sh, probs := rs.Compute(c)
+	if len(probs) != 0 || sh.Spellcasting == nil || sh.Spellcasting.Mode != "race" || len(sh.Spellcasting.Cantrips) != 1 {
+		t.Fatalf("elfo alto con truco: %v %+v", probs, sh.Spellcasting)
+	}
+	// Tiefling: Taumaturgia viene fija, no hay que elegir.
+	c = fighter()
+	c.RaceID = "tiefling"
+	if sh, probs := rs.Compute(c); len(probs) != 0 || sh.Spellcasting == nil || sh.Spellcasting.Cantrips[0].ID != "thaumaturgy" {
+		t.Fatalf("tiefling: %v %+v", probs, sh.Spellcasting)
+	}
+	// Las elecciones de hechizos de una clase sin magia se ignoran.
+	c = fighter()
+	c.Spells = Spells{Cantrips: []string{"fire-bolt"}, List: []string{"sleep"}}
+	if sh, probs := rs.Compute(c); len(probs) != 0 || sh.Spellcasting != nil {
+		t.Errorf("hechizos ignorados en una clase sin magia: %v", probs)
+	}
 }

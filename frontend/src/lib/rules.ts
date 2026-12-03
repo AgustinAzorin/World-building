@@ -26,7 +26,7 @@ export function useSettings() {
 export const emptyChoices = (): Choices => ({
   name: '', raceId: '', classId: '', backgroundId: '', method: '', base: {},
   raceAsi: [], raceSkills: [], classSkills: [], expertise: [], feat: '',
-  choices: {}, equip: {}, weapons: {}, story: emptyBio(),
+  choices: {}, equip: {}, weapons: {}, story: emptyBio(), spells: { cantrips: [], list: [], prepared: [], raceCantrip: '' },
 })
 
 export const emptyBio = (): Bio => ({
@@ -37,7 +37,7 @@ export const emptyBio = (): Bio => ({
 /** Completa lo que falte (borradores y personajes guardados antes de que existiera la historia). */
 export const withDefaults = (c: Partial<Choices>): Choices => {
   const e = emptyChoices()
-  return { ...e, ...c, story: { ...e.story, ...c.story } }
+  return { ...e, ...c, story: { ...e.story, ...c.story }, spells: { ...e.spells, ...c.spells } }
 }
 
 export const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`)

@@ -1,7 +1,8 @@
-import { ABILITIES, type AbilityKey, type Bio, type Sheet } from '../lib/api'
+import { ABILITIES, type AbilityKey, type Bio, type Sheet, type SpellcastingOut, type SpellOut } from '../lib/api'
 import { modStyle, signed } from '../lib/rules'
 import { RichText, Term } from './glossary/Glossary'
-import { Panel } from './ui'
+import { SpellHover } from './SpellView'
+import { Chip, Panel } from './ui'
 
 export const ABILITY_TERM: Record<AbilityKey, string> = {
   str: 'fuerza', dex: 'destreza', con: 'constitucion', int: 'inteligencia', wis: 'sabiduria', cha: 'carisma',
@@ -24,6 +25,48 @@ function Text({ label, value }: { label: string; value: string }) {
       <dt className="text-xs uppercase tracking-wider text-parchment-dim">{label}</dt>
       <dd className="whitespace-pre-wrap break-words">{value}</dd>
     </div>
+  )
+}
+
+function SpellRow({ s }: { s: SpellOut }) {
+  return (
+    <li>
+      <SpellHover s={s} className="rounded-lg border border-parchment/10 bg-ink">
+        <button type="button" className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-left">
+          <span className="font-semibold">{s.name}</span>
+          {s.level === 1 && (s.prepared ? <Chip tone="good">{s.always ? 'Siempre preparado' : 'Preparado'}</Chip> : <Chip>En el libro</Chip>)}
+          {s.source && <span className="text-xs text-parchment-dim">({s.source})</span>}
+        </button>
+      </SpellHover>
+    </li>
+  )
+}
+
+/** Trucos y hechizos con los números de lanzamiento (CD, ataque y espacios). */
+function SpellsPanel({ sc }: { sc: SpellcastingOut }) {
+  return (
+    <Panel title={<Term id="hechizo">Hechizos</Term>}>
+      <div className="mb-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+        <Stat label={<Term id="lanzamiento-conjuros">Atributo</Term>} value={ABILITIES.find((a) => a.key === sc.ability)?.short ?? sc.ability} sub={sc.abilityName} />
+        <Stat label={<Term id="cd-conjuros">CD de conjuros</Term>} value={sc.dc} />
+        <Stat label={<Term id="ataque-hechizo">Ataque</Term>} value={signed(sc.attack)} />
+        {sc.slots > 0 && <Stat label={<Term id="espacio-conjuro">{sc.pact ? 'Espacios de pacto' : 'Espacios de conjuro'}</Term>} value={sc.slots} sub="de nivel 1" />}
+      </div>
+      {sc.cantrips.length > 0 && (
+        <div className="mb-3">
+          <h4 className="mb-1 text-xs uppercase tracking-wider text-parchment-dim"><Term id="truco">Trucos</Term></h4>
+          <ul className="grid gap-1.5 lg:grid-cols-2">{sc.cantrips.map((s) => <SpellRow key={s.id} s={s} />)}</ul>
+        </div>
+      )}
+      {sc.spells.length > 0 && (
+        <div>
+          <h4 className="mb-1 text-xs uppercase tracking-wider text-parchment-dim">
+            Nivel 1{sc.mode === 'book' ? ' (libro de conjuros)' : ''}{sc.prepareMax ? ' · preparás ' + sc.prepareMax : ''}
+          </h4>
+          <ul className="grid gap-1.5 lg:grid-cols-2">{sc.spells.map((s) => <SpellRow key={s.id} s={s} />)}</ul>
+        </div>
+      )}
+    </Panel>
   )
 }
 
@@ -161,6 +204,8 @@ export function SheetView({ sheet, bio, portraitSrc }: { sheet: Sheet; bio?: Bio
           </div>
         </Panel>
       )}
+
+      {sheet.spellcasting && <SpellsPanel sc={sheet.spellcasting} />}
 
       <Panel title="Rasgos y capacidades">
         <ul className="space-y-2">
