@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, ApiError, type Choices, type Problem, type Ruleset, type Sheet } from '../../lib/api'
-import { emptyChoices, modStyle, signed } from '../../lib/rules'
+import { api, ApiError, portraitUrl, type Choices, type Problem, type Ruleset, type Sheet } from '../../lib/api'
+import { modStyle, signed, withDefaults } from '../../lib/rules'
 import { ChoiceBlocks } from '../../components/ChoiceBlocks'
 import { SheetView } from '../../components/SheetView'
 import { ABILITIES } from '../../lib/api'
@@ -10,6 +10,7 @@ import {
   AbilitiesStep, BackgroundStep, ClassStep, EquipmentStep, NameStep, RaceStep, SkillsStep, type StepProps,
 } from './steps'
 import { normalize } from './helpers'
+import { LookStep, StoryStep } from './storySteps'
 
 const STEPS = [
   { id: 'name', label: 'Nombre' },
@@ -19,6 +20,8 @@ const STEPS = [
   { id: 'background', label: 'Trasfondo' },
   { id: 'skills', label: 'Competencias' },
   { id: 'equipment', label: 'Equipo' },
+  { id: 'look', label: 'Apariencia' },
+  { id: 'story', label: 'Historia' },
   { id: 'review', label: 'Revisión' },
 ] as const
 
@@ -29,17 +32,20 @@ export function loadDraft(key: string): Draft | null {
     const raw = localStorage.getItem(key)
     if (!raw) return null
     const d = JSON.parse(raw) as Draft
-    return { c: { ...emptyChoices(), ...d.c }, step: Math.min(Math.max(d.step | 0, 0), STEPS.length - 1), pool: d.pool ?? [] }
+    return { c: withDefaults(d.c), step: Math.min(Math.max(d.step | 0, 0), STEPS.length - 1), pool: d.pool ?? [] }
   } catch {
     return null
   }
 }
 
-function MiniSheet({ sheet }: { sheet?: Sheet }) {
+function MiniSheet({ sheet, portraitSrc }: { sheet?: Sheet; portraitSrc?: string }) {
   if (!sheet) return null
   return (
     <div className="rounded-xl border border-parchment/15 bg-ink-2 p-4">
-      <p className="font-display text-2xl font-semibold">{sheet.name || 'Tu personaje'}</p>
+      <div className="flex items-center gap-3">
+        {portraitSrc && <img src={portraitSrc} alt="" className="h-14 w-12 shrink-0 rounded-lg object-cover" />}
+        <p className="font-display text-2xl font-semibold">{sheet.name || 'Tu personaje'}</p>
+      </div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-6 lg:grid-cols-3 xl:grid-cols-6">
         {ABILITIES.map((a) => (
           <div key={a.key} className="rounded-lg bg-ink px-1 py-2">
@@ -64,9 +70,11 @@ interface Props {
   /** Si hay id, se edita ese personaje; si no, se crea uno nuevo. */
   characterId?: number
   draftKey?: string
+  /** Versión del retrato ya guardado (al editar), si tiene. */
+  savedPortrait?: string
 }
 
-export function Wizard({ rules, initial, characterId, draftKey }: Props) {
+export function Wizard({ rules, initial, characterId, draftKey, savedPortrait }: Props) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [c, setC] = useState(initial.c)
@@ -74,6 +82,21 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
   const [pool, setPool] = useState(initial.pool)
   const [debounced, setDebounced] = useState(c)
   const [error, setError] = useState('')
+  // El retrato se sube después de guardar: mientras tanto solo existe en el navegador.
+  const [portrait, setPortrait] = useState<File | null>(null)
+  const [dropPortrait, setDropPortrait] = useState(false)
+  const [preview_, setPreviewUrl] = useState<string>()
+  useEffect(() => {
+    if (!portrait) return setPreviewUrl(undefined)
+    const u = URL.createObjectURL(portrait)
+    setPreviewUrl(u)
+    return () => URL.revokeObjectURL(u)
+  }, [portrait])
+  const portraitSrc = preview_ ?? (savedPortrait && !dropPortrait && characterId ? portraitUrl(characterId, savedPortrait) : undefined)
+  function onPortrait(f: File | null) {
+    setPortrait(f)
+    setDropPortrait(f === null)
+  }
 
   // El borrador se guarda solo: si se cierra la pestaña no se pierde nada.
   useEffect(() => {
@@ -92,7 +115,9 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
   const settled = debounced === c && !preview.isFetching
   const problems: Problem[] = preview.data?.problems ?? []
 
-  const set = (patch: Partial<StepProps['c']>) => setC((prev) => normalize(rules, { ...prev, ...patch }))
+  // La historia se mezcla campo a campo: así dos cambios seguidos no se pisan.
+  const set = (patch: Partial<StepProps['c']>) =>
+    setC((prev) => normalize(rules, { ...prev, ...patch, story: { ...prev.story, ...patch.story } }))
 
   // Primer paso con problemas: no se puede saltar más allá.
   const stepIndex = (id: string) => STEPS.findIndex((s) => s.id === id)
@@ -105,12 +130,22 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
   const isReview = step === STEPS.length - 1
 
   const save = useMutation({
-    mutationFn: () => (characterId ? api.updateCharacter(characterId, c) : api.createCharacter(c)),
-    onSuccess: (ch) => {
+    mutationFn: async () => {
+      const ch = await (characterId ? api.updateCharacter(characterId, c) : api.createCharacter(c))
+      let notice = ''
+      try {
+        if (portrait) await api.uploadPortrait(ch.id, portrait)
+        else if (dropPortrait && savedPortrait) await api.deletePortrait(ch.id)
+      } catch (e) {
+        notice = `Tu personaje se guardó, pero el retrato no: ${e instanceof ApiError ? e.message : 'error de red'}. Podés volver a subirlo desde Editar.`
+      }
+      return { ch, notice }
+    },
+    onSuccess: ({ ch, notice }) => {
       if (draftKey) localStorage.removeItem(draftKey)
       qc.invalidateQueries({ queryKey: ['characters'] })
       qc.invalidateQueries({ queryKey: ['character', ch.id] })
-      navigate(`/personajes/${ch.id}`, { replace: true })
+      navigate(`/personajes/${ch.id}`, { replace: true, state: notice ? { notice } : undefined })
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : 'No se pudo guardar'),
   })
@@ -124,7 +159,9 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
     <BackgroundStep key="background" {...common} />,
     <SkillsStep key="skills" {...common} />,
     <EquipmentStep key="equipment" {...common} />,
-    <ReviewStep key="review" sheet={preview.data?.sheet} problems={problems} goTo={setStep} />,
+    <LookStep key="look" {...common} portraitSrc={portraitSrc} onPortrait={onPortrait} />,
+    <StoryStep key="story" {...common} />,
+    <ReviewStep key="review" sheet={preview.data?.sheet} bio={c.story} portraitSrc={portraitSrc} problems={problems} goTo={setStep} />,
   ][step]
 
   function go(i: number) {
@@ -153,7 +190,7 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
           </ol>
         </nav>
 
-        <div className={`mb-4 space-y-2 lg:hidden ${isReview ? 'hidden' : ''}`}><MiniSheet sheet={preview.data?.sheet} /><ChoiceBlocks rules={rules} c={c} sheet={preview.data?.sheet} step={STEPS[step]!.id} /></div>
+        <div className={`mb-4 space-y-2 lg:hidden ${isReview ? 'hidden' : ''}`}><MiniSheet sheet={preview.data?.sheet} portraitSrc={portraitSrc} /><ChoiceBlocks rules={rules} c={c} sheet={preview.data?.sheet} step={STEPS[step]!.id} /></div>
 
         <h1 className="mb-3 font-display text-2xl font-extrabold">{STEPS[step]!.label === 'Revisión' ? 'Revisá tu personaje' : `Paso ${step + 1}: ${STEPS[step]!.label}`}</h1>
         {stepNode}
@@ -185,7 +222,7 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
       <aside className={isReview ? 'hidden' : 'hidden lg:block'}>
         <div className="sticky top-4 max-h-[calc(100vh-2rem)] space-y-3 overflow-y-auto pr-1">
           <p className="font-display text-sm uppercase tracking-widest text-parchment-dim">Tu hoja hasta ahora</p>
-          <MiniSheet sheet={preview.data?.sheet} />
+          <MiniSheet sheet={preview.data?.sheet} portraitSrc={portraitSrc} />
           <ChoiceBlocks rules={rules} c={c} sheet={preview.data?.sheet} step={STEPS[step]!.id} />
         </div>
       </aside>
@@ -193,7 +230,7 @@ export function Wizard({ rules, initial, characterId, draftKey }: Props) {
   )
 }
 
-function ReviewStep({ sheet, problems, goTo }: { sheet?: Sheet; problems: Problem[]; goTo: (i: number) => void }) {
+function ReviewStep({ sheet, bio, portraitSrc, problems, goTo }: { sheet?: Sheet; bio: Choices['story']; portraitSrc?: string; problems: Problem[]; goTo: (i: number) => void }) {
   return (
     <div>
       {problems.length > 0 && (
@@ -209,7 +246,7 @@ function ReviewStep({ sheet, problems, goTo }: { sheet?: Sheet; problems: Proble
           </ul>
         </div>
       )}
-      {sheet && <SheetView sheet={sheet} />}
+      {sheet && <SheetView sheet={sheet} bio={bio} portraitSrc={portraitSrc} />}
     </div>
   )
 }

@@ -176,6 +176,7 @@ type Ruleset struct {
 	Feats       []Feat          `json:"feats"`
 	Items       []Item          `json:"items"`
 	Glossary    []GlossaryEntry `json:"glossary"`
+	Story       Story           `json:"story"`
 
 	races   map[string]*Race
 	classes map[string]*Class
@@ -210,7 +211,7 @@ func Load() (*Ruleset, error) {
 	rs := &Ruleset{}
 	for name, dst := range map[string]any{
 		"races": &rs.Races, "classes": &rs.Classes, "backgrounds": &rs.Backgrounds, "skills": &rs.Skills,
-		"feats": &rs.Feats, "items": &rs.Items, "glossary": &rs.Glossary,
+		"feats": &rs.Feats, "items": &rs.Items, "glossary": &rs.Glossary, "story": &rs.Story,
 	} {
 		if err := load(name, dst); err != nil {
 			return nil, err
@@ -278,7 +279,43 @@ func MatchesFilter(it *Item, filter string) bool {
 	return !melee || it.Melee
 }
 
+// Story reúne las tablas de apariencia, alineamiento y personalidad (parte 2 de la hoja).
+type Story struct {
+	Alignments  []Alignment            `json:"alignments"`
+	Look        Look                   `json:"look"`
+	Motives     []string               `json:"motives"`
+	Personality map[string]Personality `json:"personality"` // por trasfondo
+}
+
+type Alignment struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Desc string `json:"desc"`
+}
+
+type Look struct {
+	Eyes     []string `json:"eyes"`
+	Hair     []string `json:"hair"`
+	Skin     []string `json:"skin"`
+	Build    []string `json:"build"`
+	Features []string `json:"features"`
+}
+
+// Personality: tablas clásicas d8 (rasgos) y d6 (ideales, vínculos, defectos) de un trasfondo.
+type Personality struct {
+	Traits []string `json:"traits"`
+	Ideals []string `json:"ideals"`
+	Bonds  []string `json:"bonds"`
+	Flaws  []string `json:"flaws"`
+}
+
 func (rs *Ruleset) check() error {
+	for _, b := range rs.Backgrounds {
+		p, ok := rs.Story.Personality[b.ID]
+		if !ok || len(p.Traits) != 8 || len(p.Ideals) != 6 || len(p.Bonds) != 6 || len(p.Flaws) != 6 {
+			return fmt.Errorf("personalidad incompleta para el trasfondo %s", b.ID)
+		}
+	}
 	validAbility := func(a string) bool { _, ok := abilityNames[a]; return ok }
 	ids := map[string]bool{}
 	for _, c := range rs.Classes {

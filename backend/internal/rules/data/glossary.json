@@ -58,5 +58,6 @@
   {"id":"descanso-largo","term":"Descanso largo","aliases":["descansos largos"],"short":"Al menos 8 horas de descanso: recuperás casi todo.","long":"Recuperás todos tus puntos de golpe y la mitad de tus dados de golpe."},
   {"id":"cd","term":"Dificultad","aliases":["CD","Clase de Dificultad"],"short":"El número que tenés que igualar o superar en una prueba o salvación.","long":"La fija el DM: fácil 10, media 15, difícil 20."},
   {"id":"pie","term":"Pie","aliases":["pies"],"short":"Unidad de medida: 5 pies equivalen a una casilla (1,5 metros).","long":"30 pies son 9 metros."},
-  {"id":"dm","term":"DM","aliases":["Dungeon Master","Narrador"],"short":"La persona que dirige la partida: narra el mundo y controla a los enemigos.","long":"Es quien decide qué pasa cuando tus acciones tienen consecuencias."}
+  {"id":"dm","term":"DM","aliases":["Dungeon Master","Narrador"],"short":"La persona que dirige la partida: narra el mundo y controla a los enemigos.","long":"Es quien decide qué pasa cuando tus acciones tienen consecuencias."},
+  {"id":"alineamiento","term":"Alineamiento","aliases":["alineamientos"],"short":"Resume la brújula moral de tu personaje: legal, neutral o caótico, y bueno, neutral o malvado.","long":"No es una regla rígida, sino una guía para interpretar. Un personaje legal respeta el orden y las promesas; uno caótico prefiere la libertad. Uno bueno cuida a los demás; uno malvado los usa."}
 ]

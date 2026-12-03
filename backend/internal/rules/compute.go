@@ -23,6 +23,46 @@ type Choices struct {
 	Picks        map[string]string `json:"choices"` // choiceId -> optionId (raza y clase)
 	Equip        map[string]string `json:"equip"`   // equipChoiceId -> optionId
 	Weapons      map[string]string `json:"weapons"` // "equipChoiceId/idx" -> id de arma elegida
+	Story        Bio               `json:"story"`   // apariencia, personalidad e historia (opcional)
+}
+
+// Bio es la parte 2 de la hoja. Todo es texto libre y opcional: las tablas solo ayudan a rellenarlo.
+type Bio struct {
+	Alignment string `json:"alignment"` // id de alineamiento o vacío
+	Age       string `json:"age"`
+	Height    string `json:"height"`
+	Weight    string `json:"weight"`
+	Eyes      string `json:"eyes"`
+	Hair      string `json:"hair"`
+	Skin      string `json:"skin"`
+	Build     string `json:"build"`
+	Features  string `json:"features"`
+	Traits    string `json:"traits"`
+	Ideal     string `json:"ideal"`
+	Bond      string `json:"bond"`
+	Flaw      string `json:"flaw"`
+	Motive    string `json:"motive"`
+	Backstory string `json:"backstory"`
+	Allies    string `json:"allies"`
+}
+
+// bioFields: cada campo de texto, el paso del asistente al que pertenece y su máximo de caracteres.
+type bioField struct {
+	step, name string
+	v          *string
+	max        int
+}
+
+func bioFields(b *Bio) []bioField {
+	return []bioField{
+		{"look", "Edad", &b.Age, 20}, {"look", "Altura", &b.Height, 20}, {"look", "Peso", &b.Weight, 20},
+		{"look", "Ojos", &b.Eyes, 60}, {"look", "Pelo", &b.Hair, 60}, {"look", "Piel", &b.Skin, 60},
+		{"look", "Complexión", &b.Build, 60}, {"look", "Rasgos distintivos", &b.Features, 300},
+		{"story", "Rasgos de personalidad", &b.Traits, 400},
+		{"story", "Ideal", &b.Ideal, 300}, {"story", "Vínculo", &b.Bond, 300}, {"story", "Defecto", &b.Flaw, 300},
+		{"story", "Motivación", &b.Motive, 300}, {"story", "Historia", &b.Backstory, 3000},
+		{"story", "Aliados y organizaciones", &b.Allies, 600},
+	}
 }
 
 type Problem struct {
@@ -93,6 +133,7 @@ type Sheet struct {
 	Items             []ItemOut             `json:"items"`
 	BackgroundGear    string                `json:"backgroundGear"`
 	Gold              int                   `json:"gold"`
+	Alignment         string                `json:"alignment,omitempty"`
 }
 
 var pointCost = map[int]int{8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
@@ -104,6 +145,18 @@ func mod(score int) int {
 		return d / 2
 	}
 	return -((-d + 1) / 2)
+}
+
+func onlyDigits(s string, max int) bool {
+	if len(s) > max {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func contains(list []string, s string) bool {
@@ -398,6 +451,30 @@ func (rs *Ruleset) Compute(c Choices) (Sheet, []Problem) {
 			sh.Languages += fmt.Sprintf(" (+%d idioma(s) a elección por tu trasfondo)", bg.Languages)
 		}
 	}
+	// ---- apariencia, personalidad e historia (opcional, solo se validan largo y alineamiento) ----
+	if c.Story.Alignment != "" {
+		found := false
+		for _, a := range rs.Story.Alignments {
+			if a.ID == c.Story.Alignment {
+				sh.Alignment, found = a.Name, true
+			}
+		}
+		if !found {
+			add("story", "Alineamiento inválido")
+		}
+	}
+	bio := c.Story
+	for _, f := range []bioField{{"look", "Edad", &bio.Age, 4}, {"look", "Altura", &bio.Height, 4}, {"look", "Peso", &bio.Weight, 4}} {
+		if *f.v != "" && !onlyDigits(*f.v, f.max) {
+			add(f.step, fmt.Sprintf("%s: poné solo números (máximo %d cifras)", f.name, f.max))
+		}
+	}
+	for _, f := range bioFields(&bio) {
+		if utf8.RuneCountInString(*f.v) > f.max {
+			add(f.step, fmt.Sprintf("%s: máximo %d caracteres", f.name, f.max))
+		}
+	}
+
 	return sh, probs
 }
 
