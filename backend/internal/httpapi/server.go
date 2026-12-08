@@ -39,8 +39,6 @@ type Config struct {
 	// RedirectHTTPS redirige a https:// cuando el proxy avisa (X-Forwarded-Proto) que llegó por http.
 	// Requiere TrustedProxyHops > 0.
 	RedirectHTTPS bool
-	// ArtDir: carpeta donde el DM guarda las ilustraciones (vacío = deshabilitadas).
-	ArtDir string
 }
 
 type Server struct {

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 
 	"worldbuilding/internal/auth"
 	"worldbuilding/internal/db"
@@ -32,14 +31,11 @@ func main() {
 	reset := flag.String("reset", "", "nombre del perfil al que reiniciar la contraseña")
 	flag.Parse()
 
-	dbPath := os.Getenv("DB_PATH")
-	if dbPath == "" {
-		dbPath = "data/worldbuilding.db"
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		log.Fatal("Falta DATABASE_URL (postgres://usuario:clave@host:5432/base)")
 	}
-	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
-		log.Fatal(err)
-	}
-	d, err := db.Open(dbPath)
+	d, err := db.Open(dbURL)
 	if err != nil {
 		log.Fatal(err)
 	}

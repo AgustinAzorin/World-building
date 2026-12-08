@@ -6,8 +6,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"worldbuilding/internal/auth"
@@ -18,18 +16,27 @@ type env struct {
 	h              http.Handler
 	store          *db.Store
 	mate, euge, dm *http.Cookie
-	artDir         string
+}
+
+// images cuenta las imágenes guardadas en la base (ilustraciones + retratos).
+func (e env) images(t *testing.T) int {
+	t.Helper()
+	var n int
+	err := e.store.DB.QueryRow(`SELECT (SELECT COUNT(*) FROM character_art) + (SELECT COUNT(*) FROM character_portraits)`).Scan(&n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func setupGame(t *testing.T) env {
 	t.Helper()
-	artDir := t.TempDir()
-	h, store := setupCfg(t, Config{ArtDir: artDir})
+	h, store := setupCfg(t, Config{})
 	hash, _ := auth.HashPassword(tempPw)
 	if err := store.CreateProfile("Euge", "player", "#7a6bb0", "moon", hash); err != nil {
 		t.Fatal(err)
 	}
-	e := env{h: h, store: store, artDir: artDir}
+	e := env{h: h, store: store}
 	for _, id := range []int64{1, 2, 3} {
 		store.SetPassword(id, hash, false) // ya eligieron su contraseña
 	}
@@ -195,9 +202,8 @@ func TestArtUploadFlow(t *testing.T) {
 	if rec := upload(e.h, path, tinyPNG, true, e.dm); rec.Code != 200 {
 		t.Fatalf("subir: %d %s", rec.Code, rec.Body)
 	}
-	first, _ := os.ReadDir(e.artDir)
-	if len(first) != 1 {
-		t.Fatalf("debería haber 1 archivo, hay %d", len(first))
+	if n := e.images(t); n != 1 {
+		t.Fatalf("debería haber 1 imagen, hay %d", n)
 	}
 	rec := do(e.h, "GET", "/api/art/race/elfo-alto", nil, e.mate)
 	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
@@ -207,13 +213,12 @@ func TestArtUploadFlow(t *testing.T) {
 	if !bytes.Contains(list.Body.Bytes(), []byte("elfo-alto")) {
 		t.Errorf("listado: %s", list.Body)
 	}
-	// reemplazar borra el archivo anterior
+	// reemplazar deja una sola imagen
 	if rec := upload(e.h, path, tinyPNG, true, e.dm); rec.Code != 200 {
 		t.Fatal(rec.Code)
 	}
-	again, _ := os.ReadDir(e.artDir)
-	if len(again) != 1 || again[0].Name() == first[0].Name() {
-		t.Errorf("el reemplazo debería dejar un solo archivo nuevo: %v", again)
+	if n := e.images(t); n != 1 {
+		t.Errorf("el reemplazo debería dejar una sola imagen, hay %d", n)
 	}
 	if do(e.h, "DELETE", "/api/dm/art/race/elfo-alto", nil, e.mate).Code != 403 {
 		t.Error("jugador no borra arte")
@@ -221,8 +226,8 @@ func TestArtUploadFlow(t *testing.T) {
 	if do(e.h, "DELETE", "/api/dm/art/race/elfo-alto", nil, e.dm).Code != 204 {
 		t.Error("el DM borra arte")
 	}
-	if m, _ := filepath.Glob(filepath.Join(e.artDir, "*")); len(m) != 0 {
-		t.Errorf("quedó el archivo: %v", m)
+	if n := e.images(t); n != 0 {
+		t.Errorf("quedaron %d imágenes", n)
 	}
 	if do(e.h, "GET", "/api/art/race/elfo-alto", nil, e.mate).Code != 404 {
 		t.Error("tras borrar debería dar 404")
@@ -297,8 +302,8 @@ func TestPortraitFlow(t *testing.T) {
 	if rec := upload(e.h, path, tinyPNG, true, e.mate); rec.Code != 200 {
 		t.Fatal(rec.Code)
 	}
-	if m, _ := filepath.Glob(filepath.Join(e.artDir, "*")); len(m) != 1 {
-		t.Errorf("el reemplazo debería dejar un solo archivo: %v", m)
+	if n := e.images(t); n != 1 {
+		t.Errorf("el reemplazo debería dejar una sola imagen, hay %d", n)
 	}
 	if do(e.h, "GET", path, nil, e.mate).Code != 200 || do(e.h, "GET", path, nil, e.dm).Code != 200 {
 		t.Error("dueño y DM ven el retrato")
@@ -317,16 +322,16 @@ func TestPortraitFlow(t *testing.T) {
 	if do(e.h, "DELETE", path, nil, e.mate).Code != 204 {
 		t.Error("el dueño borra el retrato")
 	}
-	if m, _ := filepath.Glob(filepath.Join(e.artDir, "*")); len(m) != 0 {
-		t.Errorf("quedó el archivo: %v", m)
+	if n := e.images(t); n != 0 {
+		t.Errorf("quedaron %d imágenes", n)
 	}
 	// borrar el personaje limpia el archivo
 	upload(e.h, path, tinyPNG, true, e.mate)
 	if do(e.h, "DELETE", "/api/characters/"+itoa(id), nil, e.mate).Code != 204 {
 		t.Fatal("borrar personaje")
 	}
-	if m, _ := filepath.Glob(filepath.Join(e.artDir, "*")); len(m) != 0 {
-		t.Errorf("quedó el retrato huérfano: %v", m)
+	if n := e.images(t); n != 0 {
+		t.Errorf("quedó el retrato huérfano (%d imágenes)", n)
 	}
 }
 

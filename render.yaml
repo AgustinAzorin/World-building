@@ -1,24 +1,21 @@
 # Blueprint de Render: https://render.com/docs/blueprint-spec
+# La base vive en Postgres externo (p. ej. Supabase); Render solo corre el contenedor.
 services:
   - type: web
     name: cronicas-de-la-mesa
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter        # los discos persistentes NO existen en el plan free
+    plan: free
     region: oregon
     healthCheckPath: /
     envVars:
+      - key: DATABASE_URL   # cadena de conexión de Postgres: se carga a mano en el Dashboard
+        sync: false
       - key: PORT
         value: "8080"
-      - key: DB_PATH
-        value: /data/worldbuilding.db
       - key: COOKIE_SECURE
         value: "true"
       - key: TRUSTED_PROXY_HOPS   # Render pone 1 proxy delante
         value: "1"
       - key: REDIRECT_HTTPS
         value: "true"
-    disk:
-      name: data
-      mountPath: /data
-      sizeGB: 1

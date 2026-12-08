@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -31,7 +32,11 @@ func mustTemp() string {
 
 func setupCfg(t *testing.T, cfg Config) (http.Handler, *db.Store) {
 	t.Helper()
-	d, err := db.Open(":memory:")
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("definí TEST_DATABASE_URL (postgres://…) para correr los tests de la API")
+	}
+	d, err := db.Open("test:" + url) // esquema aislado por test
 	if err != nil {
 		t.Fatal(err)
 	}

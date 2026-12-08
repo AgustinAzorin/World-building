@@ -1,13 +1,10 @@
 package httpapi
 
 import (
-	"crypto/rand"
-	"encoding/hex"
+	"bytes"
 	"errors"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -17,7 +14,7 @@ import (
 
 const maxArtSize = 2 << 20 // 2 MB
 
-var artMime = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
+var artMime = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true}
 
 // artRefExists valida que "kind/ref" sea una opción real del asistente.
 func (s *Server) artRefExists(kind, ref string) bool {
@@ -68,11 +65,11 @@ func (s *Server) getArt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, err := s.store.GetArt(chi.URLParam(r, "kind"), chi.URLParam(r, "ref"))
-	if err != nil || s.cfg.ArtDir == "" {
+	if err != nil {
 		writeErr(w, http.StatusNotFound, "No encontrado")
 		return
 	}
-	s.serveImage(w, r, a.File, a.Mime)
+	s.serveImage(w, r, a.Data, a.Mime, a.UpdatedAt)
 }
 
 func (s *Server) putArt(w http.ResponseWriter, r *http.Request) {
@@ -84,29 +81,21 @@ func (s *Server) putArt(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "No existe esa opción")
 		return
 	}
-	if s.cfg.ArtDir == "" {
-		writeErr(w, http.StatusServiceUnavailable, "Las ilustraciones no están habilitadas")
-		return
-	}
-	name, mime, ok := s.receiveImage(w, r)
+	data, mime, ok := s.receiveImage(w, r)
 	if !ok {
 		return
 	}
-	old, err := s.store.PutArt(kind, ref, name, mime)
+	v, err := s.store.PutArt(kind, ref, data, mime)
 	if err != nil {
-		os.Remove(filepath.Join(s.cfg.ArtDir, name))
 		writeErr(w, http.StatusInternalServerError, "Error interno")
 		return
 	}
-	if old != "" {
-		os.Remove(filepath.Join(s.cfg.ArtDir, filepath.Base(old)))
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"kind": kind, "refId": ref, "v": time.Now().UTC().Format(time.RFC3339Nano)})
+	writeJSON(w, http.StatusOK, map[string]string{"kind": kind, "refId": ref, "v": v})
 }
 
-// receiveImage lee la imagen subida (multipart, campo "file"), valida su tipo real y la guarda en disco
-// con un nombre aleatorio. Si falla, ya respondió el error y devuelve ok=false.
-func (s *Server) receiveImage(w http.ResponseWriter, r *http.Request) (name, mime string, ok bool) {
+// receiveImage lee la imagen subida (multipart, campo "file") y valida su tipo real.
+// Si falla, ya respondió el error y devuelve ok=false.
+func (s *Server) receiveImage(w http.ResponseWriter, r *http.Request) (data []byte, mime string, ok bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxArtSize+(64<<10))
 	if err := r.ParseMultipartForm(maxArtSize); err != nil {
 		writeErr(w, http.StatusRequestEntityTooLarge, "La imagen es demasiado pesada (máximo 2 MB)")
@@ -118,54 +107,35 @@ func (s *Server) receiveImage(w http.ResponseWriter, r *http.Request) (name, mim
 		return
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxArtSize+1))
+	data, err = io.ReadAll(io.LimitReader(file, maxArtSize+1))
 	if err != nil || len(data) > maxArtSize {
 		writeErr(w, http.StatusRequestEntityTooLarge, "La imagen es demasiado pesada (máximo 2 MB)")
 		return
 	}
 	// El tipo se decide por el contenido real, no por el nombre ni la cabecera del cliente. SVG queda afuera.
 	mime = http.DetectContentType(data)
-	ext, valid := artMime[mime]
-	if !valid {
+	if !artMime[mime] {
 		writeErr(w, http.StatusUnsupportedMediaType, "Subí una imagen PNG, JPG o WebP")
 		return
 	}
-	if err := os.MkdirAll(s.cfg.ArtDir, 0o755); err != nil {
-		writeErr(w, http.StatusInternalServerError, "Error interno")
-		return
-	}
-	rnd := make([]byte, 12)
-	rand.Read(rnd)
-	name = hex.EncodeToString(rnd) + ext
-	if err := os.WriteFile(filepath.Join(s.cfg.ArtDir, name), data, 0o644); err != nil {
-		writeErr(w, http.StatusInternalServerError, "Error interno")
-		return
-	}
-	return name, mime, true
+	return data, mime, true
 }
 
-// serveImage sirve un archivo de ilustración/retrato con cabeceras seguras.
-func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, file, mime string) {
-	f, err := os.Open(filepath.Join(s.cfg.ArtDir, filepath.Base(file)))
-	if err != nil {
-		writeErr(w, http.StatusNotFound, "No encontrado")
-		return
-	}
-	defer f.Close()
-	st, _ := f.Stat()
+// serveImage sirve una ilustración/retrato con cabeceras seguras.
+func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, data []byte, mime, version string) {
 	h := w.Header()
 	h.Set("Content-Type", mime)
 	h.Set("Cache-Control", "private, max-age=86400")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	h.Set("ETag", `"`+file+`"`)
-	http.ServeContent(w, r, "", st.ModTime(), f)
+	h.Set("ETag", `"`+version+`"`)
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 }
 
 func (s *Server) deleteArt(w http.ResponseWriter, r *http.Request) {
 	if s.dm(w, r) == nil {
 		return
 	}
-	old, err := s.store.DeleteArt(chi.URLParam(r, "kind"), chi.URLParam(r, "ref"))
+	err := s.store.DeleteArt(chi.URLParam(r, "kind"), chi.URLParam(r, "ref"))
 	if err != nil {
 		if errors.Is(err, db.ErrNotFound) {
 			writeErr(w, http.StatusNotFound, "No hay ilustración")
@@ -173,9 +143,6 @@ func (s *Server) deleteArt(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusInternalServerError, "Error interno")
 		}
 		return
-	}
-	if old != "" && s.cfg.ArtDir != "" {
-		os.Remove(filepath.Join(s.cfg.ArtDir, filepath.Base(old)))
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

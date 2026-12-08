@@ -1,13 +1,26 @@
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: wb
+      POSTGRES_PASSWORD: wb
+      POSTGRES_DB: wb
+    volumes:
+      - wb-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wb"]
+      interval: 3s
+      retries: 20
   app:
     build: .
     ports: ["8080:8080"]
+    depends_on:
+      db: { condition: service_healthy }
     environment:
+      DATABASE_URL: postgres://wb:wb@db:5432/wb?sslmode=disable
       # En local sobre http:// la cookie Secure no se guardaría: se desactiva acá.
       COOKIE_SECURE: "false"
       TRUSTED_PROXY_HOPS: "0"
       REDIRECT_HTTPS: "false"
-    volumes:
-      - wb-data:/data
 volumes:
-  wb-data:
+  wb-pg:

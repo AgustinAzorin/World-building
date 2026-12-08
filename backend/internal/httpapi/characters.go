@@ -239,13 +239,9 @@ func (s *Server) deleteCharacter(w http.ResponseWriter, r *http.Request) {
 	if c == nil {
 		return
 	}
-	pt, _ := s.store.GetPortrait(c.ID)
 	if err := s.store.DeleteCharacter(c.ID); err != nil {
 		writeErr(w, http.StatusInternalServerError, "Error interno")
 		return
-	}
-	if pt != nil {
-		s.removeImage(pt.File)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

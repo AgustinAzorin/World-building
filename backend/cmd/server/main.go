@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
@@ -29,11 +28,11 @@ func env(k, def string) string {
 }
 
 func main() {
-	dbPath := env("DB_PATH", "data/worldbuilding.db")
-	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
-		log.Fatal(err)
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		log.Fatal("Falta DATABASE_URL (postgres://usuario:clave@host:5432/base)")
 	}
-	d, err := db.Open(dbPath)
+	d, err := db.Open(dbURL)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -55,7 +54,6 @@ func main() {
 		CookieSecure:     env("COOKIE_SECURE", "false") == "true" || domain != "",
 		TrustedProxyHops: hops,
 		RedirectHTTPS:    env("REDIRECT_HTTPS", "false") == "true",
-		ArtDir:           env("ART_DIR", filepath.Join(filepath.Dir(dbPath), "art")),
 	}
 	if domain != "" {
 		cfg.TrustedProxyHops, cfg.RedirectHTTPS = 0, false // nadie delante: no confiar en X-Forwarded-*
@@ -81,7 +79,7 @@ func main() {
 		m := &autocert.Manager{
 			Prompt:     autocert.AcceptTOS,
 			HostPolicy: autocert.HostWhitelist(domain),
-			Cache:      autocert.DirCache(env("CERT_DIR", filepath.Join(filepath.Dir(dbPath), "certs"))),
+			Cache:      autocert.DirCache(env("CERT_DIR", "certs")),
 		}
 		https := newSrv(":443", handler)
 		https.TLSConfig = &tls.Config{GetCertificate: m.GetCertificate, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1", "acme-tls/1"}}
