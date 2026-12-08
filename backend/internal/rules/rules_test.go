@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -348,5 +349,25 @@ func TestRaceCantripAndNonCasters(t *testing.T) {
 	c.Spells = Spells{Cantrips: []string{"fire-bolt"}, List: []string{"sleep"}}
 	if sh, probs := rs.Compute(c); len(probs) != 0 || sh.Spellcasting != nil {
 		t.Errorf("hechizos ignorados en una clase sin magia: %v", probs)
+	}
+}
+
+// Una hoja a medio armar (solo la raza) no debe serializar listas como null:
+// el frontend les hace .length y la página se rompía al elegir raza.
+func TestPartialSheetHasNoNullLists(t *testing.T) {
+	rs := mustRules(t)
+	for _, r := range rs.Races {
+		sh, _ := rs.Compute(Choices{RaceID: r.ID})
+		b, err := json.Marshal(sh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		json.Unmarshal(b, &m)
+		for _, k := range []string{"features", "attacks", "items", "skills"} {
+			if m[k] == nil {
+				t.Errorf("raza %s: %q es null", r.ID, k)
+			}
+		}
 	}
 }

@@ -480,6 +480,21 @@ func (rs *Ruleset) Compute(c Choices) (Sheet, []Problem) {
 		}
 	}
 
+	// Los slices nil se serializarían como null y el frontend les hace .length: siempre listas vacías.
+	if sh.Features == nil {
+		sh.Features = []Trait{}
+	}
+	if sh.Attacks == nil {
+		sh.Attacks = []AttackOut{}
+	}
+	for i := range sh.Attacks {
+		if sh.Attacks[i].Props == nil {
+			sh.Attacks[i].Props = []string{}
+		}
+	}
+	if sh.Items == nil {
+		sh.Items = []ItemOut{}
+	}
 	return sh, probs
 }
 
