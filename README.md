@@ -43,6 +43,8 @@ docker compose exec app seed      # crea perfiles y muestra contraseñas tempora
 | `DB_PATH`, `PORT` | Ubicación de la base SQLite (montá un volumen) y puerto. |
 | `ART_DIR` | Carpeta de las ilustraciones que sube el DM. Por defecto `art/` junto a la base (por eso queda dentro del mismo volumen). |
 
+Para Render: `render.yaml` en la raíz (New → Blueprint). Requiere plan de pago por el disco persistente.
+
 Dos formas de desplegar:
 1. **Plataforma con HTTPS propio** (Fly.io, Railway, Render…): dejá los valores por defecto de la imagen (`COOKIE_SECURE=true`, `TRUSTED_PROXY_HOPS=1`, `REDIRECT_HTTPS=true`) y montá un volumen en `/data`.
 2. **VPS directo**: `DOMAIN=mesa.tudominio.com`, publicá los puertos 80 y 443 y montá `/data`.

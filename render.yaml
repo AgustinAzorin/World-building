@@ -1,0 +1,24 @@
+# Blueprint de Render: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: cronicas-de-la-mesa
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter        # los discos persistentes NO existen en el plan free
+    region: oregon
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: DB_PATH
+        value: /data/worldbuilding.db
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUSTED_PROXY_HOPS   # Render pone 1 proxy delante
+        value: "1"
+      - key: REDIRECT_HTTPS
+        value: "true"
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
